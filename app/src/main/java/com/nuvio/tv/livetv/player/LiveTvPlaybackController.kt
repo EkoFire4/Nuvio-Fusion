@@ -668,6 +668,13 @@ class LiveTvPlaybackController @Inject constructor(
 
     /** Plain words for playback errors, with the provider's HTTP status when there is one. */
     private fun describe(error: PlaybackException): String {
+        // A playlist full of `http://localhost/ch/<id>_` stand-ins is a broken playlist, not a network
+        // problem, and "can't reach the provider" sends people looking in the wrong place.
+        if (error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED &&
+            isStalkerPlaceholderUrl(currentUrl)
+        ) {
+            return "This playlist has placeholder links instead of real streams. The playlist's source is broken, not your connection"
+        }
         var cause: Throwable? = error
         while (cause != null) {
             if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
