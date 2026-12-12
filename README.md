@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 [![Based on Nuvio](https://img.shields.io/badge/based%20on-NuvioMedia%2FNuvioTV-8A2BE2?style=for-the-badge)](https://github.com/NuvioMedia/NuvioTV)
 
-**Downloader code: 6532491**
+**Downloader code: 2096960**
 
 [What's new](#-whats-new) · [Sports hub](#-sports-hub) · [Download](#-installation) · [Features](#-features) · [Setup](#-getting-started) · [Remote controls](CONTROLS.md) · [Report a bug](#-reporting-bugs-and-requesting-features) · [Support](#-support-the-project)
 
@@ -165,10 +165,10 @@ Sports in the side menu shows scores and schedules, and works out **which of you
 
 ## 📥 Installation
 
-### The quick way: Downloader code **6532491**
+### The quick way: Downloader code **2096960**
 
 1. Install **Downloader** (by AFTVnews) from your TV's app store.
-2. Open it, type **6532491** in the search or address box, and press **Go**.
+2. Open it, type **2096960** in the search or address box, and press **Go**.
 3. It downloads the latest **universal** version (works on every device). Press **Install**, allowing installs from unknown sources when asked.
 
 ### Or pick the APK for your device
