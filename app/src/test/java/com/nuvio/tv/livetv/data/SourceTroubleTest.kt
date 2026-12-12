@@ -37,9 +37,20 @@ class SourceTroubleTest {
         assertFalse(SourceTrouble.heavyName("UK| 4KIDS HD"))
     }
 
-    @Test fun lighterVariantsComeFirstWhenA4kChannelFailed() {
-        assertEquals(1, SourceTrouble.stepDownRank("IE| PREMIER SPORTS 1 4K", "UK| PREMIER SPORTS 1 4K"))
+    @Test fun lighterVariantsComeFirst() {
+        assertEquals(2, SourceTrouble.stepDownRank("IE| PREMIER SPORTS 1 4K", "UK| PREMIER SPORTS 1 4K"))
         assertEquals(0, SourceTrouble.stepDownRank("IE| PREMIER SPORTS 1 4K", "IE| PREMIER SPORTS 1 HD"))
-        assertEquals(0, SourceTrouble.stepDownRank("IE| PREMIER SPORTS 1 HD", "UK| PREMIER SPORTS 1 4K"))
+        assertEquals(2, SourceTrouble.stepDownRank("IE| PREMIER SPORTS 1 HD", "UK| PREMIER SPORTS 1 4K"))
+    }
+
+    @Test fun hevcComesAfterPlainButBefore4k() {
+        assertTrue(SourceTrouble.hevcName("IT| SKY SPORT UNO HEVC"))
+        assertTrue(SourceTrouble.hevcName("UK| LFC HEVC FHD"))
+        assertFalse(SourceTrouble.hevcName("IT| SKY SPORT UNO FHD"))
+        assertFalse(SourceTrouble.hevcName("UK| CHEVCHENKO TV"))
+        val failed = "IT| SKY SPORT UNO HD"
+        val order = listOf("IT| SKY SPORT UNO 4K", "IT| SKY SPORT UNO HEVC", "IT| SKY SPORT UNO FHD")
+            .sortedBy { SourceTrouble.stepDownRank(failed, it) }
+        assertEquals(listOf("IT| SKY SPORT UNO FHD", "IT| SKY SPORT UNO HEVC", "IT| SKY SPORT UNO 4K"), order)
     }
 }

@@ -600,6 +600,7 @@ class LiveTvPlaybackController @Inject constructor(
         reconnectJob?.cancel()
         stopReplayCache()
         currentChannel = channel
+        readySinceMs = 0L
         LiveWatching.sourceId = channel.sourceId
         currentUrl = url
         _state.value = LivePlaybackState(channelKey = channel.key, isBuffering = true, catchupTitle = catchupTitle)
@@ -745,6 +746,7 @@ class LiveTvPlaybackController @Inject constructor(
         _player?.stop()
         _player?.clearMediaItems()
         currentChannel = null
+        readySinceMs = 0L
         LiveWatching.sourceId = null
         currentUrl = null
         _state.value = LivePlaybackState()
@@ -1399,8 +1401,22 @@ class LiveTvPlaybackController @Inject constructor(
                 recordingPlaybackEnded()
                 return
             }
+            if (playbackState == Player.STATE_READY && readySinceMs == 0L) {
+                readySinceMs = android.os.SystemClock.elapsedRealtime()
+            }
             if (playbackState == Player.STATE_ENDED && _state.value.catchupTitle == null) {
                 // A live stream should never end; treat it as a dropped connection.
+                runCatching {
+                    val ran = if (readySinceMs == 0L) null
+                    else (android.os.SystemClock.elapsedRealtime() - readySinceMs) / 1000
+                    readySinceMs = 0L
+                    val ahead = _player?.let { it.totalBufferedDuration / 1000 }
+                    com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
+                        "Stream ended on ${currentChannel?.name}: " +
+                            (ran?.let { "played ${it}s since it last started" } ?: "it never got going") +
+                            (ahead?.let { ", ${it}s buffered ahead" } ?: "")
+                    )
+                }
                 scheduleReconnect("Stream ended")
             }
         }
@@ -1606,6 +1622,8 @@ class LiveTvPlaybackController @Inject constructor(
     private var neverStartedCount = 0
     /** Clock times of this channel's stalls while it was playing (see [checkStall]). */
     private val midStreamStalls = ArrayList<Long>()
+    /** Clock time (ms) the current stream last became ready; 0 when it isn't playing. */
+    private var readySinceMs = 0L
 
     private fun scheduleReconnect(reason: String, error: PlaybackException? = null) {
         val attempt = _state.value.reconnectAttempt + 1
@@ -1826,6 +1844,7 @@ class LiveTvPlaybackController @Inject constructor(
         _player?.release()
         _player = null
         currentChannel = null
+        readySinceMs = 0L
         LiveWatching.sourceId = null
         currentUrl = null
         _state.value = LivePlaybackState()

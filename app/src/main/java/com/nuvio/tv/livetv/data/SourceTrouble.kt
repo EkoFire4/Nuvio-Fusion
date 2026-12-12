@@ -36,9 +36,19 @@ internal object SourceTrouble {
     /** A 4K / UHD variant: the heaviest feed, the first to give way on a small box. */
     fun heavyName(name: String): Boolean = HEAVY.containsMatchIn(name.lowercase())
 
-    /** Sort key for backups: when the channel that failed is 4K, lighter variants go first. */
-    fun stepDownRank(failedName: String, candidateName: String): Int =
-        if (heavyName(failedName) && heavyName(candidateName)) 1 else 0
+    private val HEVC = Regex("""(?<![a-z0-9])(hevc|h\.?265|x265)(?![a-z0-9])""")
+
+    /** HEVC / H.265 feeds: lighter on bandwidth but harder for a small box to decode. */
+    fun hevcName(name: String): Boolean = HEVC.containsMatchIn(name.lowercase())
+
+    /** 0 plain HD/FHD, 1 HEVC, 2 4K / UHD. A bigger number is a harder feed to play. */
+    fun weight(name: String): Int = if (heavyName(name)) 2 else if (hevcName(name)) 1 else 0
+
+    /**
+     * Sort key for backups: plain HD/FHD first, then HEVC, then 4K, whichever channel failed (a
+     * drop on an HD feed shouldn't land on a harder HEVC one when a plain variant exists).
+     */
+    fun stepDownRank(failedName: String, candidateName: String): Int = weight(candidateName)
 
     /** [stalls]: clock times (ms) of this channel's stalls so far. */
     fun shouldSwitch(stalls: List<Long>, now: Long): Boolean =
