@@ -1060,7 +1060,8 @@ class LiveTvPreferences @Inject constructor(
             val localPlaylists = decodePlaylists(p[Keys.playlists]).associateBy { it.id }
             val localEpgs = decodeEpgs(p[Keys.epgs]).associateBy { it.id }
             // Remove synced keys the other TV doesn't have, then write everything it does.
-            p.asMap().keys.filter { it.name !in SYNC_EXCLUDED && !data.has(it.name) }.forEach {
+            // Your Sports follows are never removed this way: a copy without them isn't "you unfollowed everything".
+            p.asMap().keys.filter { it.name !in SYNC_EXCLUDED && !it.name.startsWith(Keys.sportsMine.name) && !data.has(it.name) }.forEach {
                 @Suppress("UNCHECKED_CAST")
                 p.remove(it as Preferences.Key<Any>)
             }

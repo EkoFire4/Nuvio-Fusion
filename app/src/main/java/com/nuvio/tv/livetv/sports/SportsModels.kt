@@ -327,6 +327,35 @@ data class SportsFollows(
         .toString()
 
     companion object {
+        /**
+         * Combines this TV's follows with the Google Drive copy from another TV. Nothing either
+         * side followed is lost: the result is both lists together, minus what this TV took out
+         * since the last sync ([base] has it, [local] no longer does). Before this, the Drive copy
+         * replaced the whole thing, so a TV (or an older install) that never had your leagues
+         * wiped them here the next time the app started.
+         */
+        fun merged(base: SportsFollows?, local: SportsFollows, remote: SportsFollows): SportsFollows {
+            fun <T> keep(l: List<T>, r: List<T>, b: List<T>?, id: (T) -> Any): List<T> {
+                val dropped = if (b == null) emptySet() else b.map(id).toSet() - l.map(id).toSet()
+                return (l + r).distinctBy(id).filter { id(it) !in dropped }
+            }
+            val teams = keep(local.teams, remote.teams, base?.teams) { it.key }
+            val pins = keep(local.pins, remote.pins, base?.pins) { it }
+            val words = keep(local.words, remote.words, base?.words) { it.lowercase() }
+            val reminders = keep(local.reminders, remote.reminders, base?.reminders) { it.eventId }
+            val leagueDrop = if (base == null) emptySet() else base.leagues - local.leagues
+            return SportsFollows(
+                teams = teams,
+                leagues = (local.leagues + remote.leagues) - leagueDrop,
+                words = words,
+                reminders = reminders,
+                setUp = local.setUp || remote.setUp,
+                pins = pins,
+                unpinned = (local.unpinned + remote.unpinned) - pins.toSet(),
+                order = local.order.ifEmpty { remote.order }
+            )
+        }
+
         fun fromJson(raw: String?): SportsFollows {
             if (raw.isNullOrBlank()) return SportsFollows()
             return runCatching {
