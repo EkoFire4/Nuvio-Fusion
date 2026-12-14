@@ -50,4 +50,14 @@ class SportsLanguageTest {
         assertEquals("en", SportsMatcher.channelLanguage(ch("TNT Sports 2 4K")))
         assertEquals("de", SportsMatcher.channelLanguage(ch("Sky Sport Bundesliga", "DE | Sport")))
     }
+
+    @Test
+    fun otherSportChannelsAreRecognised() {
+        assertEquals(true, SportsMatcher.isOtherSportChannel("Sky Sports F1 HD"))
+        assertEquals(true, SportsMatcher.isOtherSportChannel("UK: Sky Sports Golf"))
+        assertEquals(true, SportsMatcher.isOtherSportChannel("Sky Sports Cricket"))
+        assertEquals(false, SportsMatcher.isOtherSportChannel("Sky Sports Premier League"))
+        assertEquals(false, SportsMatcher.isOtherSportChannel("Sky Sports Main Event"))
+        assertEquals(false, SportsMatcher.isOtherSportChannel("TNT Sports 1"))
+    }
 }

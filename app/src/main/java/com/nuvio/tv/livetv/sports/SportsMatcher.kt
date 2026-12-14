@@ -144,6 +144,9 @@ internal class SportsMatcher(private val db: EpgDatabase) {
                     input.settings.networkChannels[n]?.let { key -> add(ev.id, key, 75, "Your channel for $b", onNow[key]) }
                     val national = n in NATIONAL
                     candidates[n].orEmpty()
+                        // A channel for another sport (Sky Sports F1, Golf, Cricket...) is never offered
+                        // as a guess for a football game.
+                        .filter { !(league.sport == Sport.FOOTBALL && isOtherSportChannel(it.name)) }
                         .map { ch ->
                             val p = onNow[ch.key]
                             val showText = p?.let { norm(it.title + " " + (it.episode ?: "")) }
@@ -532,6 +535,17 @@ internal class SportsMatcher(private val db: EpgDatabase) {
                 listOf("sd", "480", "576").any { hasWord(n, it) } -> "SD"
                 else -> null
             }
+        }
+
+        private val OTHER_SPORT_WORDS = listOf(
+            "f1", "formula 1", "formula one", "motogp", "racing", "golf", "cricket", "tennis", "darts", "snooker",
+            "boxing", "wwe", "ufc", "nfl", "nba", "nhl", "mlb", "rugby", "horse racing", "motorsport"
+        )
+
+        /** True for a channel whose name says it is for another sport: "Sky Sports F1", "Sky Sports Golf". */
+        fun isOtherSportChannel(name: String): Boolean {
+            val n = norm(name)
+            return OTHER_SPORT_WORDS.any { hasWord(n, it) }
         }
 
         fun qualityRank(q: String?): Int = when (q) {
