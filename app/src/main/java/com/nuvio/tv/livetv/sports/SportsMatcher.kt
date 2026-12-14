@@ -161,7 +161,11 @@ internal class SportsMatcher(private val db: EpgDatabase) {
                             Triple(ch, score, p)
                         }
                         .filter { it.second > 0 }
-                        .sortedByDescending { qualityRank(input.quality[it.first.key] ?: nameQuality(it.first.name)) }
+                        .sortedWith(
+                            // Your language first, so a German or Dutch feed can't use up the few places.
+                            compareByDescending<Triple<LiveChannel, Int, EpgProgram?>> { languageRank(it.first, input.settings.language) }
+                                .thenByDescending { qualityRank(input.quality[it.first.key] ?: nameQuality(it.first.name)) }
+                        )
                         .take(if (national) 4 else 6)
                         .forEach { (ch, score, p) ->
                             val guessed = ev.id + "|" + n in ruleGuess
@@ -556,16 +560,29 @@ internal class SportsMatcher(private val db: EpgDatabase) {
                 if (best != null && best != lang) return null
                 best = lang
             }
+            // Many playlists don't tag UK channels ("Sky Sports Main Event HD"): a UK sports brand
+            // with no other language in the name is English.
+            if (best == null && UK_BRANDS.any { hasWord(text, it) }) return "en"
             return best
         }
 
+        private val UK_BRANDS = listOf(
+            "sky sports", "tnt sports", "bt sport", "premier sports", "bbc", "itv", "itvx", "channel 4",
+            "talksport", "eir sport", "mutv", "lfc tv", "chelsea tv", "amazon prime video", "discovery plus", "eurosport uk"
+        )
+
         /** 2 = in your language, 1 = nothing says, 0 = in another one. */
-        private fun languageRank(ch: LiveChannel, want: String): Int {
+        internal fun languageRank(ch: LiveChannel, want: String): Int {
             if (want.isBlank()) return 1
             val l = channelLanguage(ch) ?: return 1
             return if (l == want) 2 else 0
         }
 
+        /**
+         * Your own picks first (score 150+), then channels in your language, then by how sure the
+         * match is. A German "confirmed" no longer outranks an English "possible": you asked for
+         * English first, and a possible you can try beats a sure one you can't follow.
+         */
         fun sortMatches(list: List<ChannelMatch>, bestFirst: Boolean, language: String = ""): List<ChannelMatch> {
             fun band(score: Int) = when {
                 score >= 150 -> 3
@@ -573,13 +590,20 @@ internal class SportsMatcher(private val db: EpgDatabase) {
                 score >= 55 -> 1
                 else -> 0
             }
+            fun mine(m: ChannelMatch) = if (m.score >= 150) 1 else 0
             return if (bestFirst) list.sortedWith(
-                compareByDescending<ChannelMatch> { band(it.score) }
+                compareByDescending<ChannelMatch> { mine(it) }
                     .thenByDescending { languageRank(it.channel, language) }
+                    .thenByDescending { band(it.score) }
                     .thenByDescending { qualityRank(it.quality) }
                     .thenByDescending { it.score }
                     .thenBy { it.channel.name.length }
-            ) else list.sortedWith(compareByDescending<ChannelMatch> { it.score }.thenByDescending { languageRank(it.channel, language) }.thenBy { it.channel.number })
+            ) else list.sortedWith(
+                compareByDescending<ChannelMatch> { mine(it) }
+                    .thenByDescending { languageRank(it.channel, language) }
+                    .thenByDescending { it.score }
+                    .thenBy { it.channel.number }
+            )
         }
     }
 }

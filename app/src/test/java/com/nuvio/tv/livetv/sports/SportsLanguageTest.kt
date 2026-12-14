@@ -26,4 +26,28 @@ class SportsLanguageTest {
         val sorted = SportsMatcher.sortMatches(list, bestFirst = true, language = "en")
         assertEquals(listOf("UK: TNT Sports 1", "Eurosport 2", "DE: Sky Sport 1"), sorted.map { it.channel.name })
     }
+
+    private fun scored(c: LiveChannel, score: Int) = ChannelMatch(c, score, "x", null, "HD", false)
+
+    @Test
+    fun anEnglishPossibleComesBeforeAForeignConfirmed() {
+        val list = listOf(scored(ch("DE: Sky Sport 1"), 100), scored(ch("Sky Sports Main Event HD"), 55))
+        val sorted = SportsMatcher.sortMatches(list, bestFirst = true, language = "en")
+        assertEquals("Sky Sports Main Event HD", sorted.first().channel.name)
+        val byScore = SportsMatcher.sortMatches(list, bestFirst = false, language = "en")
+        assertEquals("Sky Sports Main Event HD", byScore.first().channel.name)
+    }
+
+    @Test
+    fun yourOwnPickStaysOnTopWhateverTheLanguage() {
+        val list = listOf(scored(ch("UK: TNT Sports 1"), 95), scored(ch("DE: Sky Sport 1"), 200))
+        assertEquals("DE: Sky Sport 1", SportsMatcher.sortMatches(list, bestFirst = true, language = "en").first().channel.name)
+    }
+
+    @Test
+    fun untaggedUkSportsBrandsCountAsEnglish() {
+        assertEquals("en", SportsMatcher.channelLanguage(ch("Sky Sports Main Event HD")))
+        assertEquals("en", SportsMatcher.channelLanguage(ch("TNT Sports 2 4K")))
+        assertEquals("de", SportsMatcher.channelLanguage(ch("Sky Sport Bundesliga", "DE | Sport")))
+    }
 }
