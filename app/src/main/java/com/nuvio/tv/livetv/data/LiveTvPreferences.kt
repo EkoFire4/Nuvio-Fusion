@@ -38,6 +38,9 @@ class LiveTvPreferences @Inject constructor(
     @ApplicationContext context: Context,
     private val profileManager: com.nuvio.tv.core.profile.ProfileManager
 ) {
+    /** A separate local copy of what you follow in Sports (outside the data store, so sync and resets can't touch it). */
+    private val followsBackup = context.applicationContext.getSharedPreferences("sports_follows_backup", Context.MODE_PRIVATE)
+
     private val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
         produceFile = { context.preferencesDataStoreFile("live_tv") }
@@ -689,10 +692,35 @@ class LiveTvPreferences @Inject constructor(
     }
 
     suspend fun editSportsMine(transform: (String?) -> String) {
+        val id = currentProfile
+        var written: String? = null
         store.edit { p ->
-            val id = currentProfile
-            p[my(Keys.sportsMine, id)] = transform(profileView(p, id)[Keys.sportsMine])
+            val v = transform(profileView(p, id)[Keys.sportsMine])
+            p[my(Keys.sportsMine, id)] = v
+            written = v
         }
+        // Every change you make is also kept here, so a wipe you didn't make can be undone.
+        written?.let { followsBackup.edit().putString("mine_$id", it).apply() }
+    }
+
+    /**
+     * If what you follow reads back empty but your last saved copy isn't, puts the copy back.
+     * Returns what was restored (null when nothing needed restoring). Removing things yourself
+     * always saves the new, smaller copy, so this never undoes something you did.
+     */
+    suspend fun restoreSportsMineIfLost(): String? {
+        val id = currentProfile
+        val saved = followsBackup.getString("mine_$id", null) ?: return null
+        if (com.nuvio.tv.livetv.sports.SportsFollows.fromJson(saved).isEmpty) return null
+        var restored = false
+        store.edit { p ->
+            val now = profileView(p, id)[Keys.sportsMine]
+            if (com.nuvio.tv.livetv.sports.SportsFollows.fromJson(now).isEmpty) {
+                p[my(Keys.sportsMine, id)] = saved
+                restored = true
+            }
+        }
+        return if (restored) saved else null
     }
 
     suspend fun setPictureShape(key: String, shape: com.nuvio.tv.livetv.player.PictureShape) {

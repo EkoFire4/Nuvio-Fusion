@@ -95,6 +95,20 @@ class SportsRepository @Inject constructor(
         .map { SportsFollows.fromJson(it) }
         .stateIn(scope, SharingStarted.Eagerly, SportsFollows())
 
+    init {
+        // Followed leagues that read back empty without you removing them (a sync, a profile
+        // switch, a reset) come back from the local copy, and the Start-Up Report says so.
+        scope.launch {
+            follows.collect { f ->
+                if (f.isEmpty) {
+                    prefs.restoreSportsMineIfLost()?.let {
+                        LiveTvLoadReport.add("Sports: your followed leagues were empty and have been put back from this TV's saved copy")
+                    }
+                }
+            }
+        }
+    }
+
     private class LeagueData(val events: List<SportsEvent>, val fetchedAt: Long, val error: String?)
 
     private val leagueData = MutableStateFlow<Map<String, LeagueData>>(emptyMap())
