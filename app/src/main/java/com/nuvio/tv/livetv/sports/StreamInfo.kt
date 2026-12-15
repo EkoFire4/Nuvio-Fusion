@@ -3,7 +3,7 @@ package com.nuvio.tv.livetv.sports
 import kotlin.math.roundToInt
 
 /** What a stream says about itself: its picture size and frame rate (0 = not stated). */
-internal data class StreamInfo(val width: Int, val height: Int, val fps: Float) {
+data class StreamInfo(val width: Int, val height: Int, val fps: Float) {
     /** "1080p · 50fps", "720p", or "50fps" when only the rate is known. */
     val label: String
         get() = listOfNotNull(
@@ -20,7 +20,7 @@ internal data class StreamInfo(val width: Int, val height: Int, val fps: Float) 
  * single level) or isn't a playlist gives null. Only what the provider states; nothing is
  * decoded or measured from the video.
  */
-internal fun parseHlsMaster(text: String): StreamInfo? {
+fun parseHlsMaster(text: String): StreamInfo? {
     if (!text.trimStart().startsWith("#EXTM3U")) return null
     var best: StreamInfo? = null
     for (line in text.lineSequence()) {
