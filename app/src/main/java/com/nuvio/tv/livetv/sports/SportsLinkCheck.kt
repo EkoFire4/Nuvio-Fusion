@@ -32,7 +32,7 @@ internal class SportsLinkCheck {
         .followSslRedirects(true)
         .build()
 
-    private class Seen(val ok: Boolean, val at: Long)
+    private class Seen(val ok: Boolean, val at: Long, val info: StreamInfo?)
 
     private val seen = HashMap<String, Seen>()
     private val inFlight = HashSet<String>()
@@ -40,6 +40,10 @@ internal class SportsLinkCheck {
     /** Channel key -> true (answers) / false (doesn't). Missing: not checked yet. */
     private val _status = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val status: StateFlow<Map<String, Boolean>> = _status.asStateFlow()
+
+    /** Channel key -> the size and frame rate the stream states (HLS streams that list their levels). */
+    private val _info = MutableStateFlow<Map<String, StreamInfo>>(emptyMap())
+    val info: StateFlow<Map<String, StreamInfo>> = _info.asStateFlow()
 
     /** [skipKey]: the channel being watched, left alone so a probe can't take its connection. */
     fun check(channels: List<LiveChannel>, skipKey: String?) {
@@ -52,35 +56,49 @@ internal class SportsLinkCheck {
                 val s = seen[ch.key]
                 if (s != null && now - s.at < TTL_MS) {
                     _status.update { it + (ch.key to s.ok) }
+                    s.info?.let { i -> _info.update { m -> m + (ch.key to i) } }
                     false
                 } else inFlight.add(ch.key)
             }
             if (!fresh) continue
             scope.launch {
-                val ok = gate.withPermit { probe(ch) }
+                val (ok, info) = gate.withPermit { probe(ch) }
                 synchronized(this@SportsLinkCheck) {
                     inFlight.remove(ch.key)
-                    seen[ch.key] = Seen(ok, System.currentTimeMillis())
+                    seen[ch.key] = Seen(ok, System.currentTimeMillis(), info)
                 }
                 _status.update { it + (ch.key to ok) }
+                info?.let { i -> _info.update { m -> m + (ch.key to i) } }
             }
         }
     }
 
-    private fun probe(ch: LiveChannel): Boolean = try {
+    private fun probe(ch: LiveChannel): Pair<Boolean, StreamInfo?> = try {
         val req = Request.Builder().url(ch.url).get().apply {
             header("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36")
             ch.headers.forEach { (k, v) -> header(k, v) }
         }.build()
         http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) false
+            if (!resp.isSuccessful) false to null
             else {
-                // Playlists (HLS) are text and end; streams keep going: ask for a byte, then stop.
-                resp.body?.source()?.request(1L) ?: false
+                val src = resp.body?.source()
+                val type = resp.header("Content-Type").orEmpty().lowercase()
+                val playlist = ch.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) || "mpegurl" in type
+                if (src == null) false to null
+                else if (playlist) {
+                    // A playlist is small text and ends: read it (never more than 64 KB) for the
+                    // quality levels it states. The stream itself is not touched.
+                    val ok = src.request(1L)
+                    if (ok) src.request(64L * 1024)
+                    ok to (if (ok) parseHlsMaster(src.buffer.snapshot().utf8()) else null)
+                } else {
+                    // A live stream keeps going: ask for a byte, then stop.
+                    src.request(1L) to null
+                }
             }
         }
     } catch (_: Exception) {
-        false
+        false to null
     }
 
     companion object {

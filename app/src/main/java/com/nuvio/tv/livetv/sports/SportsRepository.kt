@@ -63,6 +63,9 @@ class SportsRepository @Inject constructor(
 
     /** Channel key -> whether its link answered (see [SportsLinkCheck]); missing = not looked at. */
     val linkStatus = linkCheck.status
+
+    /** Channel key -> the picture size and frame rate its stream states (see [SportsLinkCheck]). */
+    val streamInfo = linkCheck.info
     fun checkLinks(channels: List<com.nuvio.tv.livetv.model.LiveChannel>, playingKey: String?) = linkCheck.check(channels, playingKey)
 
     /** The built-in guesses, with your own file's leagues (if any) overriding them. */

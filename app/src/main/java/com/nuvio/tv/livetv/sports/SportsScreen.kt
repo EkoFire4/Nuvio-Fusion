@@ -1140,6 +1140,7 @@ private fun GamePage(
     }
     // Look at which of these links answer; the ones that don't go to the bottom (still listed).
     val linkStatus by viewModel.repo.linkStatus.collectAsStateWithLifecycle()
+    val streamInfo by viewModel.repo.streamInfo.collectAsStateWithLifecycle()
     LaunchedEffect(ev.id, matches.map { it.channel.key }) {
         delay(600)
         viewModel.repo.checkLinks(matches.map { it.channel }, playingKey)
@@ -1156,6 +1157,7 @@ private fun GamePage(
                 itemsIndexed(shownMatches, key = { _, m -> m.channel.key }) { i, m ->
                     SportsChannelRow(
                         dead = linkStatus[m.channel.key] == false,
+                        stated = streamInfo[m.channel.key]?.takeIf { it.known }?.label,
                         m = m,
                         finished = ev.state == GameState.POST,
                         playing = videoOn && playingKey == m.channel.key,

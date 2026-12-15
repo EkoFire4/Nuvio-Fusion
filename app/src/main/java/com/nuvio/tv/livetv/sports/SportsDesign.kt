@@ -824,6 +824,8 @@ internal fun SportsChannelRow(
     use24h: Boolean = false,
     /** Its link didn't answer when checked (still listed: it may work). */
     dead: Boolean = false,
+    /** The size and frame rate the stream itself states ("1080p · 50fps"), once its link was looked at. */
+    stated: String? = null,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -884,6 +886,13 @@ internal fun SportsChannelRow(
                 playing -> SportsBadge("▶ PLAYING", accent, NuvioTheme.colors.OnSecondary)
                 m.sure -> SportsBadge("CONFIRMED", if (focused) SportsLook.Ink else Color.White, if (focused) Color.White else Color.Black)
                 else -> SportsBadge("POSSIBLE", Color(0xFF4A3B12), Color(0xFFFFD978))
+            }
+            stated?.let { s ->
+                Spacer(Modifier.width(6.dp))
+                LiveText(
+                    "✓ $s",
+                    color = if (focused) Color(0xFF1B6B3A) else Color(0xFF8FE3AE), size = 9.sp, weight = FontWeight.Black
+                )
             }
             m.quality?.let { q ->
                 Spacer(Modifier.width(6.dp))
