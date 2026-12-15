@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.tv.livetv.ui.LiveText
+import com.nuvio.tv.livetv.ui.formatClock
 
 /**
  * The small match card: the time or game clock in a block of the two teams' colours on the left,
