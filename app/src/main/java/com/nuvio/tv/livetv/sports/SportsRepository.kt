@@ -836,7 +836,7 @@ class SportsRepository @Inject constructor(
         val trigger = combine(
             events.map { list -> list.filter { it.source != EventSource.GUIDE }.map { "${it.id}@${it.startMs}:${it.broadcasts.size}" } }.distinctUntilChanged(),
             channelStore.displayChannels.map { it.size to it.firstOrNull()?.key }.distinctUntilChanged(),
-            settings.map { listOf(it.networkChannels, it.eventChannels, it.blocked, it.bestChannelFirst, it.hiddenLeagues, it.region, it.language) }.distinctUntilChanged(),
+            settings.map { listOf(it.networkChannels, it.eventChannels, it.blocked, it.bestChannelFirst, it.hiddenLeagues, it.region, it.language, it.usualChannels) }.distinctUntilChanged(),
             follows.map { it.words to it.leagues }.distinctUntilChanged(),
             liveRepo.status.map { it.loading }.distinctUntilChanged()
         ) { a, b, c, d, e -> listOf(a, b, c, d, e) }
@@ -1025,6 +1025,20 @@ class SportsRepository @Inject constructor(
     }
 
     // ------------------------------------------------------------------ your choices
+
+    private var learnJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Learns the channel you watch for a league: after two minutes on [channelKey] (still [stillOn]),
+     * it becomes your usual one for [leagueId], and ranks above a plain guess next time.
+     */
+    fun learnUsual(leagueId: String, channelKey: String, stillOn: () -> Boolean) {
+        learnJob?.cancel()
+        learnJob = scope.launch {
+            kotlinx.coroutines.delay(2 * 60_000L)
+            if (stillOn()) updateSettings { it.withUsual(leagueId, channelKey) }
+        }
+    }
 
     fun updateSettings(transform: (SportsSettings) -> SportsSettings) {
         scope.launch { prefs.editSportsSettings { raw -> transform(SportsSettings.fromJson(raw)).toJson() } }

@@ -199,8 +199,14 @@ data class SportsSettings(
     /** Your own JSON file of "usually shown on" channels, overriding the built-in guesses. Optional. */
     val broadcastRulesUrl: String = "",
     /** The language you want to hear ("en", "de"…); channels in it are listed first. "" = no preference. */
-    val language: String = "en"
+    val language: String = "en",
+    /** League id -> the channel you stayed on last time for it (learned, not picked). */
+    val usualChannels: Map<String, String> = emptyMap()
 ) {
+    /** [channelKey] is now the channel you usually watch for [leagueId] (the newest 80 leagues are kept). */
+    fun withUsual(leagueId: String, channelKey: String): SportsSettings =
+        copy(usualChannels = (usualChannels - leagueId + (leagueId to channelKey)).entries.toList().takeLast(80).associate { it.key to it.value })
+
     fun toJson(): String = JSONObject()
         .put("showInSidebar", showInSidebar)
         .put("region", region)
@@ -220,6 +226,7 @@ data class SportsSettings(
         .put("teamChannels", JSONObject(teamChannels as Map<*, *>))
         .put("broadcastRulesUrl", broadcastRulesUrl)
         .put("language", language)
+        .put("usualChannels", JSONObject(usualChannels as Map<*, *>))
         .toString()
 
     companion object {
@@ -247,7 +254,8 @@ data class SportsSettings(
                     blocked = o.optJSONArray("blocked").strings().toSet(),
                     teamChannels = o.optJSONObject("teamChannels").stringMap(),
                     broadcastRulesUrl = o.optString("broadcastRulesUrl", ""),
-                    language = o.optString("language", d.language)
+                    language = o.optString("language", d.language),
+                    usualChannels = o.optJSONObject("usualChannels").stringMap()
                 )
             }.getOrDefault(SportsSettings())
         }

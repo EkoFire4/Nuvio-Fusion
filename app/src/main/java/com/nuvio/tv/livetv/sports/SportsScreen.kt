@@ -232,7 +232,7 @@ fun SportsScreen(
             else LiveTvNotice.show("${ev.title} has finished, and ${m.channel.name} can't replay it")
             return
         }
-        viewModel.watch(m)
+        viewModel.watch(m, ev)
         onOpenLive()
     }
     fun fromStart(ev: SportsEvent, m: ChannelMatch) {
@@ -246,7 +246,7 @@ fun SportsScreen(
             !videoOn -> watch(ev, m)
             ev.state == GameState.POST -> watch(ev, m)
             playingKey == m.channel.key -> watch(ev, m)
-            else -> viewModel.playHere(m)
+            else -> viewModel.playHere(m, ev)
         }
     }
     /** Hold OK on a game: its best channel, straight away. */
@@ -254,7 +254,7 @@ fun SportsScreen(
         val m = matches[ev.id]?.firstOrNull()
         when {
             m == null -> LiveTvNotice.show("No channel found for ${ev.title}. Open it and use Fix Channel to pick one.")
-            videoOn && ev.state != GameState.POST -> viewModel.playHere(m)
+            videoOn && ev.state != GameState.POST -> viewModel.playHere(m, ev)
             else -> watch(ev, m)
         }
     }

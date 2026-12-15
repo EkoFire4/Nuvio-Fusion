@@ -157,6 +157,9 @@ internal class SportsMatcher(private val db: EpgDatabase) {
                                 blank -> if (n in SPORTS_BRANDS || (keys.size < 400 && national)) 45 else 0
                                 // The guide says it's a different game: not this one.
                                 terms[ev.id]?.otherGame(showText!!) == true -> 0
+                                // The show on at kickoff names this very competition: stronger than "some sport".
+                                league.guideWords.any { hasWord(norm(p.title), norm(it).trim()) } &&
+                                    SportsCatalog.NOT_LIVE_WORDS.none { hasWord(norm(p.title), it) } -> 70
                                 sporty.any { hasWord(norm(p.title), it) } && SportsCatalog.NOT_LIVE_WORDS.none { hasWord(norm(p.title), it) } ->
                                     if (national) 62 else 52
                                 else -> 0
@@ -172,8 +175,14 @@ internal class SportsMatcher(private val db: EpgDatabase) {
                         .take(if (national) 4 else 6)
                         .forEach { (ch, score, p) ->
                             val guessed = ev.id + "|" + n in ruleGuess
-                            val capped = if (guessed) minOf(score, 55) else score
-                            add(ev.id, ch.key, capped, if (guessed) "Usually on $b" else "$b listed by ESPN", p)
+                            val named = score == 70 && p != null
+                            val capped = if (guessed && !named) minOf(score, 55) else score
+                            add(ev.id, ch.key, capped,
+                                when {
+                                    named -> "On at kickoff: ${p!!.title}"
+                                    guessed -> "Usually on $b"
+                                    else -> "$b listed by ESPN"
+                                }, p)
                             byNetwork++
                         }
                 }
@@ -183,6 +192,8 @@ internal class SportsMatcher(private val db: EpgDatabase) {
         // ---- 4. Your own fixes: this game, then every game of a team.
         for (ev in wanted) {
             input.settings.eventChannels[ev.id]?.substringBefore('|')?.let { add(ev.id, it, 200, "Your pick", null) }
+            // The channel you stayed on last time for this league: likely, never confirmed.
+            input.settings.usualChannels[ev.leagueId]?.let { add(ev.id, it, 70, "You usually watch this on this channel", null) }
             if (input.settings.teamChannels.isNotEmpty()) for (side in ev.sides) {
                 input.settings.teamChannels[teamChannelKey(ev.leagueId, side.team.id)]?.let { add(ev.id, it, 150, "Your channel for ${side.team.name}", null) }
             }

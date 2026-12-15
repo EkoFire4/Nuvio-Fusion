@@ -59,3 +59,21 @@ class SportsFollowsMergeTest {
         assertFalse("a" in merged.unpinned)
     }
 }
+
+class SportsUsualChannelTest {
+    @Test
+    fun theLatestChannelForALeagueReplacesTheOldOne() {
+        val s = SportsSettings().withUsual("soccer/eng.1", "a").withUsual("soccer/eng.1", "b")
+        assertEquals("b", s.usualChannels["soccer/eng.1"])
+        assertEquals(1, s.usualChannels.size)
+    }
+
+    @Test
+    fun onlyTheNewestEightyLeaguesAreKept() {
+        var s = SportsSettings()
+        for (i in 1..90) s = s.withUsual("league$i", "ch$i")
+        assertEquals(80, s.usualChannels.size)
+        assertEquals(null, s.usualChannels["league1"])
+        assertEquals("ch90", s.usualChannels["league90"])
+    }
+}
