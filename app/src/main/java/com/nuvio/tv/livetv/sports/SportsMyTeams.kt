@@ -290,7 +290,6 @@ internal fun MyTeamsRows(
                                             hideScores = settings.hideScores,
                                             channel = channelOf(ev),
                                             playing = playing(ev),
-                                            classic = settings.classicSmallCards,
                                             modifier = Modifier
                                                 .focusRequester(requesterFor(key))
                                                 .onFocusChanged { if (it.isFocused) onFocusKey(key) }
@@ -352,15 +351,10 @@ internal fun RowCard(
     hideScores: Boolean,
     channel: String?,
     playing: Boolean,
-    classic: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    if (!classic) {
-        TimeBlockCard(ev, follows, now, use24h, hideScores, playing, channel, inRow = true, modifier, onClick, onLongClick)
-        return
-    }
     var focused by remember { mutableStateOf(false) }
     val accent = NuvioTheme.colors.Secondary
     val league = SportsCatalog.league(ev.leagueId)

@@ -34,7 +34,7 @@ import com.nuvio.tv.livetv.ui.formatClock
 /**
  * The small match card: the time or game clock in a block of the two teams' colours on the left,
  * the teams and score beside it, and the competition and channel underneath. The same size as
- * the classic card it replaces: full width in a list, 222 x 96 in a row.
+ * the classic card it replaces: full width in a list.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -46,7 +46,6 @@ internal fun TimeBlockCard(
     hideScores: Boolean,
     playing: Boolean,
     channel: String?,
-    inRow: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit
@@ -59,7 +58,7 @@ internal fun TimeBlockCard(
     val showScore = ev.hasScore && !hideScores
     Row(
         modifier
-            .then(if (inRow) Modifier.width(222.dp).height(96.dp) else Modifier.fillMaxWidth().height(86.dp))
+            .then(Modifier.fillMaxWidth().height(86.dp))
             .sportsFrame(focused, look?.premium == true, Color(0xFFFFCE54), radius = 12.dp)
             .onFocusChanged { focused = it.isFocused }
             .combinedClickable(
@@ -70,7 +69,7 @@ internal fun TimeBlockCard(
             )
     ) {
         // The block: home colour on top, away below, darkened so white text reads on any of them.
-        Box(Modifier.width(if (inRow) 56.dp else 76.dp).fillMaxHeight()) {
+        Box(Modifier.width(76.dp).fillMaxHeight()) {
             Column(Modifier.fillMaxSize()) {
                 val colours = if (look != null) listOf(look.color, look.color) else sides.map { teamColor(it.team) }
                 colours.forEachIndexed { i, c ->
@@ -98,38 +97,38 @@ internal fun TimeBlockCard(
                     }
                 }
                 val long = top.length > 5
-                LiveText(top, color = Color.White, size = if (inRow) (if (long) 10.sp else 14.sp) else (if (long) 13.sp else 18.sp), weight = FontWeight.Black, maxLines = if (long) 2 else 1, align = TextAlign.Center)
-                LiveText(under, color = Color.White, size = if (inRow) 8.sp else 10.sp, weight = FontWeight.Bold, align = TextAlign.Center)
+                LiveText(top, color = Color.White, size = if (long) 13.sp else 18.sp, weight = FontWeight.Black, maxLines = if (long) 2 else 1, align = TextAlign.Center)
+                LiveText(under, color = Color.White, size = 10.sp, weight = FontWeight.Bold, align = TextAlign.Center)
                 if (playing) LiveText("\u25B6 PLAYING", color = Color.White, size = 8.sp, weight = FontWeight.Black)
                 else if (isRecording(ev)) LiveText("\u25CF REC", color = Color.White, size = 8.sp, weight = FontWeight.Black)
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (inRow) 7.dp else 11.dp, vertical = 5.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 11.dp, vertical = 5.dp)) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
                 if (look == null) {
                     val lead = if (showScore) sides.maxByOrNull { it.score?.toDoubleOrNull() ?: 0.0 } else null
                     val tied = showScore && sides[0].score == sides[1].score
                     sides.forEach { side ->
                         val dim = showScore && !tied && side != lead
-                        Row(Modifier.fillMaxWidth().height(if (inRow) 28.dp else 27.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TeamLogo(side.team, if (inRow) 18.dp else 22.dp)
-                            Spacer(Modifier.width(if (inRow) 6.dp else 9.dp))
+                        Row(Modifier.fillMaxWidth().height(27.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TeamLogo(side.team, 22.dp)
+                            Spacer(Modifier.width(9.dp))
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                OneLine(side.team.name, Color.White.copy(alpha = if (dim) 0.75f else 1f), if (inRow) 11.sp else 15.sp, FontWeight.ExtraBold, Modifier.weight(1f, fill = false))
-                                if (follows.followsTeam(ev.leagueId, side.team.id)) LiveText(" \u2605", color = Color(0xFFF5C400), size = if (inRow) 9.sp else 12.sp)
+                                OneLine(side.team.name, Color.White.copy(alpha = if (dim) 0.75f else 1f), 15.sp, FontWeight.ExtraBold, Modifier.weight(1f, fill = false))
+                                if (follows.followsTeam(ev.leagueId, side.team.id)) LiveText(" \u2605", color = Color(0xFFF5C400), size = 12.sp)
                             }
-                            if (showScore) ScoreLabel(side.score.orEmpty(), dim, if (inRow) 14.sp else 20.sp)
+                            if (showScore) ScoreLabel(side.score.orEmpty(), dim, 20.sp)
                         }
                     }
                 } else {
                     look.label?.let { LiveText(it, color = Color.White.copy(alpha = 0.7f), size = 8.sp, weight = FontWeight.Black) }
-                    LiveText(look.headline, color = Color.White, size = if (inRow) 14.sp else 18.sp, weight = FontWeight.Black, marquee = focused)
+                    LiveText(look.headline, color = Color.White, size = 18.sp, weight = FontWeight.Black, marquee = focused)
                 }
             }
             OneLine(
                 // In a row the card is narrow: the channel matters more than the competition.
-                if (inRow) channel ?: league?.name.orEmpty() else listOfNotNull(league?.name, channel).joinToString("  \u00B7  "),
-                Color(0xFFC3C8D4), if (inRow) 9.sp else 10.sp, FontWeight.SemiBold
+                listOfNotNull(league?.name, channel).joinToString("  \u00B7  "),
+                Color(0xFFC3C8D4), 10.sp, FontWeight.SemiBold
             )
         }
     }

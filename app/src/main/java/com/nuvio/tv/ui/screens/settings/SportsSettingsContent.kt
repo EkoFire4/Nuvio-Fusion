@@ -135,7 +135,7 @@ fun SportsSettingsContent(
                     )
                     SettingsToggleRow(
                         "Classic Match Cards",
-                        "The small cards with full team colour bands. Off: the time in team colours on the left, and the channel underneath",
+                        "Match lists use the cards with full team colour bands. Off: the time in team colours on the left, and the channel underneath. My Sports rows always use the colour bands",
                         s.classicSmallCards,
                         { update { it.copy(classicSmallCards = !it.classicSmallCards) } }
                     )

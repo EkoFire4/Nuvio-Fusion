@@ -373,7 +373,7 @@ internal fun GameCard(
     onLongClick: () -> Unit
 ) {
     if (!classic) {
-        TimeBlockCard(ev, follows, now, use24h, hideScores, playing, channel, inRow = false, modifier, onClick, onLongClick)
+        TimeBlockCard(ev, follows, now, use24h, hideScores, playing, channel, modifier, onClick, onLongClick)
         return
     }
     var focused by remember { mutableStateOf(false) }
