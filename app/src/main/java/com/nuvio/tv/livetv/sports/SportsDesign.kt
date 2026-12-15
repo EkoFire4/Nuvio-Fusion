@@ -366,10 +366,16 @@ internal fun GameCard(
     use24h: Boolean,
     hideScores: Boolean,
     playing: Boolean,
+    channel: String?,
+    classic: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    if (!classic) {
+        TimeBlockCard(ev, follows, now, use24h, hideScores, playing, channel, inRow = false, modifier, onClick, onLongClick)
+        return
+    }
     var focused by remember { mutableStateOf(false) }
     val accent = NuvioTheme.colors.Secondary
     val league = SportsCatalog.league(ev.leagueId)

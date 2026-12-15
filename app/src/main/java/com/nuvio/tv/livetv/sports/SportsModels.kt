@@ -201,7 +201,9 @@ data class SportsSettings(
     /** The language you want to hear ("en", "de"…); channels in it are listed first. "" = no preference. */
     val language: String = "en",
     /** League id -> the channel you stayed on last time for it (learned, not picked). */
-    val usualChannels: Map<String, String> = emptyMap()
+    val usualChannels: Map<String, String> = emptyMap(),
+    /** The old small match cards (team colour bands) instead of the ones with a time block. */
+    val classicSmallCards: Boolean = false
 ) {
     /** [channelKey] is now the channel you usually watch for [leagueId] (the newest 80 leagues are kept). */
     fun withUsual(leagueId: String, channelKey: String): SportsSettings =
@@ -227,6 +229,7 @@ data class SportsSettings(
         .put("broadcastRulesUrl", broadcastRulesUrl)
         .put("language", language)
         .put("usualChannels", JSONObject(usualChannels as Map<*, *>))
+        .put("classicSmallCards", classicSmallCards)
         .toString()
 
     companion object {
@@ -255,7 +258,8 @@ data class SportsSettings(
                     teamChannels = o.optJSONObject("teamChannels").stringMap(),
                     broadcastRulesUrl = o.optString("broadcastRulesUrl", ""),
                     language = o.optString("language", d.language),
-                    usualChannels = o.optJSONObject("usualChannels").stringMap()
+                    usualChannels = o.optJSONObject("usualChannels").stringMap(),
+                    classicSmallCards = o.optBoolean("classicSmallCards", d.classicSmallCards)
                 )
             }.getOrDefault(SportsSettings())
         }

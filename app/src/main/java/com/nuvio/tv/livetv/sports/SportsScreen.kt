@@ -878,6 +878,8 @@ private fun GameList(
                                 use24h = use24h,
                                 hideScores = settings.hideScores,
                                 playing = playing(ev),
+                                channel = matches[ev.id]?.firstOrNull()?.channel?.name ?: ev.broadcasts.firstOrNull(),
+                                classic = settings.classicSmallCards,
                                 modifier = Modifier.weight(1f).then(if (i == 0) rowFirst else Modifier).focusRequester(requesterFor(ev.id)),
                                 onClick = { onOpen(ev) },
                                 onLongClick = { onQuickWatch(ev) }

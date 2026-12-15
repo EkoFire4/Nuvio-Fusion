@@ -134,6 +134,12 @@ fun SportsSettingsContent(
                         { update { it.copy(scoreOnInfoBar = !it.scoreOnInfoBar) } }
                     )
                     SettingsToggleRow(
+                        "Classic Match Cards",
+                        "The small cards with full team colour bands. Off: the time in team colours on the left, and the channel underneath",
+                        s.classicSmallCards,
+                        { update { it.copy(classicSmallCards = !it.classicSmallCards) } }
+                    )
+                    SettingsToggleRow(
                         "Video Window in Sports",
                         "Games play in a window on the Sports page while you browse. Off: games open full screen, and the page uses the whole width",
                         s.videoWindow,
