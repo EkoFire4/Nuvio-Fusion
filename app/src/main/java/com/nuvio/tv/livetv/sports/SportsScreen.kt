@@ -998,7 +998,7 @@ private fun NowPlayingPanel(
     }
     ScoreboardStrip(ev, settings.hideScores, now, use24h, height = 88.dp)
     Spacer(Modifier.height(8.dp))
-    val plays = rememberScoringPlays(ev, settings.hideScores, viewModel)
+    val plays = rememberGameSummary(ev, settings.hideScores, viewModel).plays
     val sport = SportsCatalog.league(ev.leagueId)?.sport ?: Sport.OTHER
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f).sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(horizontal = 11.dp, vertical = 9.dp)) {
@@ -1123,7 +1123,8 @@ private fun GamePage(
         )
     }
     val firstAction = remember(ev.id) { FocusRequester() }
-    val plays = rememberScoringPlays(ev, settings.hideScores, viewModel)
+    val summary = rememberGameSummary(ev, settings.hideScores, viewModel)
+    val plays = summary.plays
     LaunchedEffect(ev.id) {
         delay(120)
         runCatching { if (matches.isNotEmpty()) first.requestFocus() else firstAction.requestFocus() }
@@ -1234,7 +1235,13 @@ private fun GamePage(
     }
     val details: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth()) {
-            if (sides.size == 2 && showScore && sides.any { it.periods.isNotEmpty() }) {
+            // Football team stats. With them on the page there's no room for the by-half table.
+            val stats = if (sides.size == 2 && !settings.hideScores && ev.state != GameState.PRE) summary.stats else emptyList()
+            if (stats.isNotEmpty()) {
+                MatchStatsCard(stats, sides, sport, bars = !videoOn)
+                Spacer(Modifier.height(8.dp))
+            }
+            if (stats.isEmpty() && sides.size == 2 && showScore && sides.any { it.periods.isNotEmpty() }) {
                 Column(Modifier.fillMaxWidth().sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(horizontal = 12.dp, vertical = 9.dp)) {
                     LiveText(periodHeading(sport), color = SportsLook.Dim, size = 9.sp, weight = FontWeight.Black)
                     Spacer(Modifier.height(4.dp))
@@ -1242,7 +1249,8 @@ private fun GamePage(
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            Column(Modifier.fillMaxWidth().sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(horizontal = 12.dp, vertical = 9.dp)) {
+            // Under the stats, only worth a box when there's scoring (or something to say about the event).
+            if (stats.isEmpty() || plays.isNotEmpty() || ev.about != null) Column(Modifier.fillMaxWidth().sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(horizontal = 12.dp, vertical = 9.dp)) {
                 when {
                     settings.hideScores && ev.state != GameState.PRE -> LiveText("Scores are hidden (Sports settings).", color = SportsLook.Dim, size = 12.sp)
                     ev.standings.isNotEmpty() -> {
@@ -1263,7 +1271,7 @@ private fun GamePage(
                     plays.isNotEmpty() -> {
                         LiveText("LATEST SCORING", color = SportsLook.Dim, size = 9.sp, weight = FontWeight.Black)
                         Spacer(Modifier.height(2.dp))
-                        plays.takeLast(4).reversed().forEach { p -> PlayRow(p, sport) }
+                        plays.takeLast(if (stats.isEmpty()) 4 else 2).reversed().forEach { p -> PlayRow(p, sport) }
                     }
                     ev.state == GameState.PRE -> {
                         LiveText(
@@ -1309,6 +1317,48 @@ private fun GamePage(
                 Column(Modifier.width(LIST_WIDTH)) { channels() }
                 Spacer(Modifier.width(24.dp))
                 Column(Modifier.weight(1f).padding(top = 12.dp)) { details() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchStatsCard(stats: List<MatchStat>, sides: List<Side>, sport: Sport, bars: Boolean) {
+    // The same left and right as the scoreboard above.
+    val left = sides[0]
+    val right = sides[1]
+    val leftColor = teamColor(left.team)
+    val rightColor = teamColor(right.team)
+    Column(Modifier.fillMaxWidth().sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(horizontal = 12.dp, vertical = 7.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OneLine(left.team.name, Color.White, 10.sp, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            LiveText("MATCH STATS", color = SportsLook.Dim, size = 9.sp, weight = FontWeight.Black)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                OneLine(right.team.name, Color.White, 10.sp, FontWeight.ExtraBold)
+            }
+        }
+        stats.forEach { st ->
+            val l = if (left.home) st.home else st.away
+            val r = if (left.home) st.away else st.home
+            Spacer(Modifier.height(3.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                LiveText(l, size = 11.sp, weight = FontWeight.Black, modifier = Modifier.width(44.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    LiveText(st.label, color = SportsLook.Dim, size = 10.sp, weight = FontWeight.Bold)
+                }
+                Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) {
+                    LiveText(r, size = 11.sp, weight = FontWeight.Black)
+                }
+            }
+            if (bars) {
+                val ln = l.removeSuffix("%").toFloatOrNull() ?: 0f
+                val rn = r.removeSuffix("%").toFloatOrNull() ?: 0f
+                Spacer(Modifier.height(2.dp))
+                Row(Modifier.fillMaxWidth().height(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    if (ln > 0f) Box(Modifier.weight(ln).fillMaxHeight().background(leftColor))
+                    if (rn > 0f) Box(Modifier.weight(rn).fillMaxHeight().background(rightColor))
+                    if (ln <= 0f && rn <= 0f) Box(Modifier.weight(1f).fillMaxHeight().background(SportsLook.Divider))
+                }
             }
         }
     }
@@ -1543,17 +1593,17 @@ private class DaySections(
  * when the score changed could leave the newest goal out until the next one.)
  */
 @Composable
-private fun rememberScoringPlays(ev: SportsEvent, hideScores: Boolean, viewModel: SportsViewModel): List<ScoringPlay> {
-    var plays by remember(ev.id) { mutableStateOf<List<ScoringPlay>>(emptyList()) }
+private fun rememberGameSummary(ev: SportsEvent, hideScores: Boolean, viewModel: SportsViewModel): GameSummary {
+    var summary by remember(ev.id) { mutableStateOf(GameSummary()) }
     val latest = androidx.compose.runtime.rememberUpdatedState(ev)
     LaunchedEffect(ev.id, ev.state, ev.away?.score, ev.home?.score, hideScores) {
         if (hideScores) return@LaunchedEffect
         while (true) {
             val e = latest.value
-            if (e.state != GameState.PRE) plays = viewModel.plays(e)
+            if (e.state != GameState.PRE) summary = viewModel.summary(e)
             if (e.state != GameState.LIVE) break
             delay(30_000)
         }
     }
-    return plays
+    return summary
 }

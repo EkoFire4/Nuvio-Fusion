@@ -1008,20 +1008,21 @@ class SportsRepository @Inject constructor(
     }
 
     /** Event id -> when asked, the score then, the plays. A new score asks again straight away. */
-    private val playsCache = HashMap<String, Triple<Long, String, List<ScoringPlay>>>()
+    private val summaryCache = HashMap<String, Triple<Long, String, GameSummary>>()
 
-    /** The game's scoring plays (touchdowns, goals…), when ESPN has them. */
-    suspend fun scoringPlays(ev: SportsEvent): List<ScoringPlay> = withContext(Dispatchers.IO) {
-        val league = SportsCatalog.league(ev.leagueId) ?: return@withContext emptyList()
-        val id = ev.espnId ?: return@withContext emptyList()
-        if (ev.state == GameState.PRE || league.kind != LeagueKind.TEAMS) return@withContext emptyList()
+    /** The game's scoring plays (touchdowns, goals…) and football team stats, when ESPN has them. */
+    suspend fun gameSummary(ev: SportsEvent): GameSummary = withContext(Dispatchers.IO) {
+        val league = SportsCatalog.league(ev.leagueId) ?: return@withContext GameSummary()
+        val id = ev.espnId ?: return@withContext GameSummary()
+        if (ev.state == GameState.PRE || league.kind != LeagueKind.TEAMS) return@withContext GameSummary()
         val sig = "${ev.away?.score}-${ev.home?.score}-${ev.state}"
-        synchronized(playsCache) { playsCache[ev.id] }?.let { (at, was, list) ->
-            if (was == sig && System.currentTimeMillis() - at < (if (ev.state == GameState.LIVE) 25_000 else 30 * MINUTE)) return@withContext list
+        synchronized(summaryCache) { summaryCache[ev.id] }?.let { (at, was, summary) ->
+            if (was == sig && System.currentTimeMillis() - at < (if (ev.state == GameState.LIVE) 25_000 else 30 * MINUTE)) return@withContext summary
         }
-        val list = runCatching { feeds.summary(league, id) }.getOrNull() ?: return@withContext synchronized(playsCache) { playsCache[ev.id]?.third }.orEmpty()
-        synchronized(playsCache) { playsCache[ev.id] = Triple(System.currentTimeMillis(), sig, list) }
-        list
+        val summary = runCatching { feeds.summary(league, id) }.getOrNull()
+            ?: return@withContext synchronized(summaryCache) { summaryCache[ev.id]?.third } ?: GameSummary()
+        synchronized(summaryCache) { summaryCache[ev.id] = Triple(System.currentTimeMillis(), sig, summary) }
+        summary
     }
 
     // ------------------------------------------------------------------ your choices

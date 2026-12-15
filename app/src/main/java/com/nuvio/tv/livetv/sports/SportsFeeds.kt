@@ -13,6 +13,12 @@ import java.util.concurrent.TimeUnit
 /** A goal, touchdown or basket worth listing on the game page. */
 data class ScoringPlay(val clock: String, val teamAbbr: String?, val text: String, val awayScore: String?, val homeScore: String?)
 
+/** One line of a football match's team stats, e.g. "Shots": 15 and 7. */
+data class MatchStat(val label: String, val home: String, val away: String)
+
+/** What a game's own page at ESPN adds: the scoring, and for football the team stats. */
+data class GameSummary(val plays: List<ScoringPlay> = emptyList(), val stats: List<MatchStat> = emptyList())
+
 /**
  * The free data sources: ESPN's public scoreboard feed (scores, clocks, logos, team colors and
  * US networks; no key) and sporting-events.org (dates of events ESPN doesn't cover).
@@ -87,8 +93,10 @@ internal class SportsFeeds {
     fun teamScheduleRaw(leaguePath: String, teamId: String, fixtures: Boolean): String =
         get("$ESPN$leaguePath/teams/$teamId/schedule" + if (fixtures) "?fixture=true" else "")
 
-    fun summary(league: League, espnId: String): List<ScoringPlay> =
-        parseSummary(JSONObject(get("$ESPN${league.espnPath}/summary?event=$espnId")))
+    fun summary(league: League, espnId: String): GameSummary {
+        val root = JSONObject(get("$ESPN${league.espnPath}/summary?event=$espnId"))
+        return GameSummary(parseSummary(root), if (league.sport == Sport.FOOTBALL) parseMatchStats(root) else emptyList())
+    }
 
     // ------------------------------------------------------------------ sporting-events.org
 
@@ -688,6 +696,43 @@ internal class SportsFeeds {
                 Sport.FOOTBALL -> displayClock?.let { Regex("""^(\d+)""").find(it)?.groupValues?.get(1)?.toFloatOrNull() }
                     ?.let { (it / 90f).coerceIn(0f, 1f) }
                 else -> null
+            }
+        }
+
+        /**
+         * Team stats for a football match. Empty (so nothing is shown) when ESPN has none, or
+         * sends placeholders: every one of possession, shots, corners and fouls at zero.
+         */
+        fun parseMatchStats(root: JSONObject): List<MatchStat> {
+            val teams = root.optJSONObject("boxscore")?.optJSONArray("teams") ?: return emptyList()
+            val bySide = HashMap<String, HashMap<String, String>>()
+            for (i in 0 until teams.length()) {
+                val t = teams.optJSONObject(i) ?: continue
+                val side = t.str("homeAway") ?: continue
+                val list = t.optJSONArray("statistics") ?: continue
+                val values = HashMap<String, String>()
+                for (j in 0 until list.length()) {
+                    val st = list.optJSONObject(j) ?: continue
+                    val name = st.str("name") ?: continue
+                    values[name] = st.str("displayValue") ?: continue
+                }
+                bySide[side] = values
+            }
+            val home = bySide["home"] ?: return emptyList()
+            val away = bySide["away"] ?: return emptyList()
+            fun number(v: String?) = v?.removeSuffix("%")?.toFloatOrNull()
+            val core = listOf("possessionPct", "totalShots", "shotsOnTarget", "wonCorners", "foulsCommitted")
+            if (core.all { (number(home[it]) ?: 0f) == 0f && (number(away[it]) ?: 0f) == 0f }) return emptyList()
+            val wanted = listOf(
+                "possessionPct" to "Possession", "totalShots" to "Shots", "shotsOnTarget" to "Shots on target",
+                "wonCorners" to "Corners", "foulsCommitted" to "Fouls", "yellowCards" to "Yellow cards", "redCards" to "Red cards"
+            )
+            return wanted.mapNotNull { (key, label) ->
+                val h = home[key]?.removeSuffix("%") ?: return@mapNotNull null
+                val a = away[key]?.removeSuffix("%") ?: return@mapNotNull null
+                // A red card row only when somebody has one.
+                if (key == "redCards" && (number(h) ?: 0f) == 0f && (number(a) ?: 0f) == 0f) return@mapNotNull null
+                if (key == "possessionPct") MatchStat(label, "$h%", "$a%") else MatchStat(label, h, a)
             }
         }
 
