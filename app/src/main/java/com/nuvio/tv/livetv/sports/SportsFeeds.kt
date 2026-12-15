@@ -780,15 +780,33 @@ internal class SportsFeeds {
                     )
                 }
             }
+            // Football: the key events. ESPN's sentence starts with the scoreline, which pushes
+            // the scorer off the end of the line, so show just the name (and how it went in).
             if (out.isEmpty()) root.optJSONArray("keyEvents")?.let { a ->
+                val shortNames = HashMap<String, String>()
+                root.optJSONObject("header")?.optJSONArray("competitions")?.optJSONObject(0)?.optJSONArray("competitors")?.let { cs ->
+                    for (i in 0 until cs.length()) {
+                        val t = cs.optJSONObject(i)?.optJSONObject("team") ?: continue
+                        val id = t.str("id") ?: continue
+                        shortNames[id] = t.str("shortDisplayName") ?: continue
+                    }
+                }
                 for (i in 0 until a.length()) {
                     val p = a.optJSONObject(i) ?: continue
-                    val goal = p.optBoolean("scoringPlay", false) || p.optJSONObject("type")?.str("text")?.contains("Goal", true) == true
+                    val type = p.optJSONObject("type")?.str("text").orEmpty()
+                    val goal = p.optBoolean("scoringPlay", false) || type.contains("Goal", true)
                     if (!goal) continue
+                    val scorer = p.optJSONArray("participants")?.optJSONObject(0)?.optJSONObject("athlete")?.str("displayName")
+                    val text = p.str("text")
+                    val how = when {
+                        type.contains("Own", true) || text?.startsWith("Own Goal", true) == true -> " (own goal)"
+                        type.contains("Penalty", true) -> " (pen)"
+                        else -> ""
+                    }
                     out += ScoringPlay(
                         clock = p.optJSONObject("clock")?.str("displayValue").orEmpty(),
-                        teamAbbr = p.optJSONObject("team")?.let { it.str("abbreviation") ?: it.str("displayName") },
-                        text = p.str("text") ?: p.optJSONObject("type")?.str("text") ?: "Goal",
+                        teamAbbr = p.optJSONObject("team")?.let { t -> t.str("id")?.let { shortNames[it] } ?: t.str("abbreviation") ?: t.str("displayName") },
+                        text = scorer?.let { it + how } ?: text ?: type.ifBlank { "Goal" },
                         awayScore = null,
                         homeScore = null
                     )
