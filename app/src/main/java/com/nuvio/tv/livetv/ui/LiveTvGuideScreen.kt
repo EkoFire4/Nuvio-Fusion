@@ -1113,6 +1113,8 @@ fun LiveTvGuideScreen(
                             for (i in 0 until (guideWindowMs(settings) / SLOT_MS).toInt()) {
                                 val t = windowStart + i * SLOT_MS
                                 if (showMidnight && t == midnight) continue
+                                // A label that would run under the current-time box on the right is left out.
+                                if (w * (i * SLOT_MS / guideWindowMs(settings).toFloat()) > w - 110.dp * guideScale(settings).coerceAtLeast(1f)) continue
                                 LiveText(
                                     text = formatDayClock(t, now, settings.use24HourClock),
                                     modifier = Modifier

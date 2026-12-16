@@ -102,7 +102,12 @@ internal fun nowOnCards(
             val m = matches[ev.id].orEmpty().firstOrNull { c ->
                 val p = c.program
                 c.sure && p != null && now < p.stopMs &&
-                    (if (ev.state == GameState.LIVE) now >= p.startMs else kotlin.math.abs(p.startMs - ev.startMs) < 15 * 60_000L)
+                    (if (ev.state == GameState.LIVE) now >= p.startMs
+                    else kotlin.math.abs(p.startMs - ev.startMs) < 15 * 60_000L ||
+                        // A long show that started earlier (pre-match build-up) and runs through the
+                        // kickoff and beyond carries the game too: without this the English channel
+                        // lost to a foreign one whose listing happened to start exactly at kickoff.
+                        (p.startMs <= ev.startMs && p.stopMs > ev.startMs + 60 * 60_000L))
             } ?: return@mapNotNull null
             val sport = SportsCatalog.league(ev.leagueId)?.sport
             val sides = if (sport != null) ev.ordered(sport) else ev.sides
