@@ -1447,7 +1447,7 @@ fun LiveTvGuideScreen(
                                             .padding(start = channelColWidth)
                                     ) {
                                         val x = maxWidth * ((now - windowStart) / guideWindowMs(settings).toFloat())
-                                        Box(
+                                        if (!settings.modernGuide) Box(
                                             modifier = Modifier
                                                 .offset(x = x - 4.dp)
                                                 .width(10.dp)
@@ -1466,7 +1466,7 @@ fun LiveTvGuideScreen(
                                                 .clip(RoundedCornerShape(1.dp))
                                                 .background(LIVE_RED)
                                         )
-                                        Box(
+                                        if (!settings.modernGuide) Box(
                                             modifier = Modifier
                                                 .offset(x = x - 4.dp)
                                                 .size(10.dp)
@@ -2413,19 +2413,22 @@ private fun GuideRow(
             val pillText = modernName?.second ?: quality.takeIf { settings.modernGuide }
             if (settings.showChannelNames) {
                 if (modernName != null) {
-                    LiveText(
-                        modernName.first,
-                        modifier = Modifier.weight(1f, fill = false),
-                        color = cell.text,
-                        size = gsp(13f),
-                        weight = FontWeight.Bold,
-                        marquee = focusColumn != null
-                    )
-                    if (pillText != null && !reorderMode && !moving && visible == null) {
-                        Spacer(Modifier.width(6.dp))
-                        QualityPill(pillText)
+                    // One weighted row holds the name and its pill, so the name gets every bit of
+                    // room the pill leaves (two weighted siblings would split it half and half).
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        LiveText(
+                            modernName.first,
+                            modifier = Modifier.weight(1f, fill = false),
+                            color = cell.text,
+                            size = gsp(13f),
+                            weight = FontWeight.Bold,
+                            marquee = focusColumn != null
+                        )
+                        if (pillText != null && !reorderMode && !moving && visible == null) {
+                            Spacer(Modifier.width(6.dp))
+                            QualityPill(pillText)
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
                 } else {
                     LiveText(
                         channel.name,
@@ -2533,7 +2536,7 @@ private fun GuideRow(
             if (visible.isEmpty()) {
                 val emptyColors = liveCellColors(
                     focused = emptyRowFocused,
-                    idle = if (striped) guideSurface().copy(alpha = 0.55f) else guideSurface()
+                    idle = if (settings.modernGuide) Color(0xFF10141C) else if (striped) guideSurface().copy(alpha = 0.55f) else guideSurface()
                 )
                 Box(
                     modifier = Modifier
@@ -2542,21 +2545,21 @@ private fun GuideRow(
                         .clip(cellShape)
                         .background(emptyColors.background)
                         .then(
-                            if (!striped) Modifier
+                            if (!striped || settings.modernGuide) Modifier
                             else Modifier.noGuideStripes(
                                 if (emptyRowFocused) NuvioTheme.colors.Secondary.copy(alpha = 0.10f)
                                 else guideSurfaceVariant().copy(alpha = 0.45f)
                             )
                         )
-                        .border(2.dp, emptyColors.border, cellShape)
+                        .border(if (settings.modernGuide && !emptyRowFocused) 1.dp else 2.dp, if (settings.modernGuide && !emptyRowFocused) Color(0xFF2A3345) else emptyColors.border, cellShape)
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     androidx.compose.material3.Text(
                         // The channel's name, so you can see what the row is (24/7 channels'
                         // names also say what's on).
-                        text = channel.name,
-                        color = if (emptyRowFocused || !striped) emptyColors.text else NuvioTheme.colors.TextTertiary,
+                        text = if (settings.modernGuide && striped) "No guide data for this channel" else channel.name,
+                        color = if (emptyRowFocused || !striped) emptyColors.text else if (settings.modernGuide) GuideLook.Number else NuvioTheme.colors.TextTertiary,
                         fontSize = gsp(14f),
                         fontStyle = if (striped) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
                         fontWeight = if (emptyRowFocused) FontWeight.Bold else FontWeight.Normal,
@@ -2578,8 +2581,8 @@ private fun GuideRow(
                                 .fillMaxHeight()
                                 .padding(horizontal = 3.dp)
                                 .clip(cellShape)
-                                .background(if (striped) guideSurface().copy(alpha = 0.55f) else guideSurface())
-                                .then(if (striped) Modifier.noGuideStripes(guideSurfaceVariant().copy(alpha = 0.45f)) else Modifier)
+                                .background(if (settings.modernGuide) Color(0xFF10141C) else if (striped) guideSurface().copy(alpha = 0.55f) else guideSurface())
+                                .then(if (striped && !settings.modernGuide) Modifier.noGuideStripes(guideSurfaceVariant().copy(alpha = 0.45f)) else Modifier)
                                 .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -2738,7 +2741,7 @@ private fun ProgramBlock(
     ) {
         // The part of the show already gone, shaded, so what's on now fills up as you watch.
         // (A white card only has the thin bar at the bottom.)
-        progress?.takeIf { !whiteCard }?.let {
+        progress?.takeIf { !whiteCard && !(modern && !focused) }?.let {
             Box(
                 Modifier
                     .fillMaxHeight()
@@ -2815,7 +2818,7 @@ private fun ProgramBlock(
                     // Solid highlight fills the block with the accent color, so the bar would
                     // vanish into it: there it takes the highlighted text's color instead.
                     .background(
-                        if (whiteCard && !focused) GuideLook.AiringBar
+                        if (modern && !focused) GuideLook.AiringBar
                         else if (focused && LocalLiveSolidHighlight.current) colors.text.copy(alpha = 0.9f)
                         else NuvioTheme.colors.Secondary.copy(alpha = 0.9f)
                     )
