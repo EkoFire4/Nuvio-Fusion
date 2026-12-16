@@ -27,7 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -154,6 +153,26 @@ private fun QuickItem(
     ) { content(focused) }
 }
 
+/** One pill in the chip row: filled when it's the group on screen, outlined otherwise. */
+@Composable
+private fun QuickChip(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    QuickItem(modifier = modifier, shape = RoundedCornerShape(17.dp), onClick = onClick) {
+        Box(
+            Modifier.height(34.dp)
+                .background(if (on) RING else Color.Transparent)
+                .border(1.dp, if (on) RING else GuideLook.ChipBorder, RoundedCornerShape(17.dp))
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            LiveText(
+                label,
+                color = if (on) Color(0xFF0B0F1A) else Color(0xFFC9D2E4),
+                size = 13.sp, weight = FontWeight.Bold
+            )
+        }
+    }
+}
+
 /**
  * Modern guide only: chips and a "Jump to now" button, and under them the Now on strip. Up from
  * the first channel row lands here; Down goes back to the channels.
@@ -171,6 +190,12 @@ internal fun GuideQuickBar(
     onCard: (NowCard) -> Unit,
     onDown: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens the full group list. */
+    onGroups: () -> Unit = {},
+    /** Opens search. */
+    onSearch: () -> Unit = {},
+    /** Up from the chips (to the Watch button above); null: nothing above. */
+    onUp: (() -> Unit)? = null,
     /** "Smaller Info Panel": one thin row of cards instead of the tall ones, so more channels fit. */
     compact: Boolean = false
 ) {
@@ -186,30 +211,25 @@ internal fun GuideQuickBar(
                 if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) {
                     if (cards.isEmpty() || !runCatching { cardsFocus.requestFocus() }.isSuccess) onDown()
                     true
+                } else if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp && onUp != null) {
+                    onUp()
+                    true
                 } else false
             },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            LiveText("Guide", size = 22.sp, weight = FontWeight.ExtraBold, modifier = Modifier.padding(end = 6.dp))
             chips.forEachIndexed { i, chip ->
-                val on = chip.groupId == selectedGroupId
-                QuickItem(
+                QuickChip(
+                    label = (if (chip.star) "★ " else "") + chip.label,
+                    on = chip.groupId == selectedGroupId,
                     modifier = if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                    shape = RoundedCornerShape(17.dp),
                     onClick = { onChip(chip) }
-                ) {
-                    Box(
-                        Modifier.height(34.dp).background(if (on) RING else Color.White.copy(alpha = 0.09f)).padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LiveText(
-                            (if (chip.star) "★ " else "") + chip.label,
-                            color = if (on) Color(0xFF0B0F1A) else Color.White.copy(alpha = 0.85f),
-                            size = 13.sp, weight = FontWeight.Bold
-                        )
-                    }
-                }
+                )
             }
+            QuickChip("Groups", false, Modifier, onGroups)
+            QuickChip("Search", false, Modifier, onSearch)
             Spacer(Modifier.weight(1f))
             QuickItem(Modifier, RoundedCornerShape(17.dp), onJump) {
                 Row(
@@ -223,7 +243,7 @@ internal fun GuideQuickBar(
             }
         }
         if (cards.isNotEmpty()) {
-            if (!compact) LiveText("NOW ON", color = Color.White.copy(alpha = 0.55f), size = 11.sp, weight = FontWeight.Bold)
+            if (!compact) LiveText("ON NOW IN SPORTS", color = GuideLook.Muted, size = 12.sp, weight = FontWeight.ExtraBold)
             Row(
                 modifier = Modifier.onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) false
@@ -237,10 +257,10 @@ internal fun GuideQuickBar(
             ) {
                 cards.forEachIndexed { i, c ->
                     QuickItem(Modifier.weight(1f).then(if (i == 0) Modifier.focusRequester(cardsFocus) else Modifier), RoundedCornerShape(14.dp), { onCard(c) }) {
-                        val tint = if (c.mine) GOLD.copy(alpha = 0.22f) else Color(0xFF4F8CFF).copy(alpha = 0.20f)
                         Column(
                             Modifier.fillMaxWidth().height(if (compact) 58.dp else 76.dp)
-                                .background(Brush.linearGradient(listOf(tint, Color.White.copy(alpha = 0.06f))))
+                                .background(if (c.mine) Color(0xFF3A3220) else GuideLook.NowCard)
+                                .border(1.dp, if (c.mine) GOLD else GuideLook.NowCardBorder, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 9.dp),
                             verticalArrangement = Arrangement.Center
                         ) {

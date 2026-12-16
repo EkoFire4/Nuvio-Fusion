@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -271,6 +272,7 @@ fun LiveTvGuideScreen(
     val gridFocus = remember { FocusRequester() }
     val groupsFocus = remember { FocusRequester() }
     val quickFocus = remember { FocusRequester() }
+    val watchFocus = remember { FocusRequester() }
     val contentFocus = LocalContentFocusRequester.current
 
     var column by remember { mutableStateOf(GuideColumn.CHANNEL) }
@@ -861,7 +863,7 @@ fun LiveTvGuideScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NuvioTheme.colors.Background)
+            .background(if (settings.modernGuide) GuideLook.Page else NuvioTheme.colors.Background)
             .onGloballyPositioned { rootBounds = it.boundsInRoot() }
             .onFocusChanged {
                 if (it.hasFocus && !guideHasFocus) lastKeyAt = System.currentTimeMillis()
@@ -925,7 +927,7 @@ fun LiveTvGuideScreen(
             }
     ) {
         // A soft glow in the theme color behind the info panel and preview (fades into the guide).
-        if (settings.showProgramDetails || settings.showPreview) {
+        if ((settings.showProgramDetails || settings.showPreview) && !settings.modernGuide) {
             // Stops before the channel rows, so the guide itself keeps the theme's own colors.
             ThemeGlow(Modifier.fillMaxWidth().height(if (settings.smallHeader) 150.dp else 220.dp))
         }
@@ -954,7 +956,18 @@ fun LiveTvGuideScreen(
                 playbackBuffering = playback.isBuffering,
                 playbackError = playback.error,
                 catchupTitle = playback.catchupTitle,
-                status = status.message.takeIf { status.loading }
+                status = status.message.takeIf { status.loading },
+                onWatch = headerChannel?.let { ch -> { playChannel(ch) } },
+                onFromStart = run {
+                    val ch = headerChannel
+                    val blk = headerBlock
+                    val pg = blk?.program
+                    if (ch != null && blk != null && pg != null && now >= blk.startMs && now < blk.stopMs &&
+                        CatchupUrlBuilder.isAvailable(ch.catchup, blk.startMs, now)
+                    ) { { if (viewModel.playCatchup(ch, pg)) goFullscreen() } } else null
+                },
+                watchFocus = watchFocus,
+                onWatchDown = { runCatching { quickFocus.requestFocus() } }
             )
 
             // ---------------------------------------------------------------- chips + Now on (modern guide)
@@ -993,6 +1006,11 @@ fun LiveTvGuideScreen(
                     },
                     onCard = { c -> playChannel(c.channel) },
                     onDown = { runCatching { gridFocus.requestFocus() } },
+                    onGroups = { focusGroups() },
+                    onSearch = { LiveTvSearchBridge.origin.value = LiveTvSearchBridge.GUIDE; onOpenNuvioSearch() },
+                    onUp = if (settings.showPreview && settings.showProgramDetails && headerChannel != null) {
+                        { runCatching { watchFocus.requestFocus() } }
+                    } else null,
                     compact = settings.smallHeader
                 )
             }
@@ -1499,10 +1517,10 @@ fun LiveTvGuideScreen(
         // shape on most TVs, so its four corners are painted over in exactly what's behind
         // them (the background and the theme glow), which looks the same.
         if (!fullscreen && pb != null && rb != null && pb.width > 1f) {
-            val bg = NuvioTheme.colors.Background
+            val bg = if (settings.modernGuide) GuideLook.Page else NuvioTheme.colors.Background
             val accent = NuvioTheme.colors.Secondary
             val glowTop = NuvioTheme.colors.BackgroundElevated
-            val showGlow = settings.showProgramDetails || settings.showPreview
+            val showGlow = (settings.showProgramDetails || settings.showPreview) && !settings.modernGuide
             val glowH = with(density) { (if (settings.smallHeader) 150.dp else 220.dp).toPx() }
             val corner = with(density) { liveCorner().toPx() }
             val left = pb.left - rb.left
@@ -2051,7 +2069,15 @@ private fun GuideHeader(
     /** The preview took over the picture (the player checks the picture actually starts). */
     onSurfaceAttached: () -> Unit = {},
     /** Where the preview window is on screen (null when it isn't shown). */
-    onPreviewBounds: (androidx.compose.ui.geometry.Rect?) -> Unit = {}
+    onPreviewBounds: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
+    /** Modern guide: the Watch button (plays the channel). */
+    onWatch: (() -> Unit)? = null,
+    /** Modern guide: From the start (catch-up from the show's start); null when it isn't available. */
+    onFromStart: (() -> Unit)? = null,
+    /** Lets the chips below reach the Watch button with Up. */
+    watchFocus: FocusRequester? = null,
+    /** Down from a button: on to the chips. */
+    onWatchDown: () -> Unit = {}
 ) {
     if (!settings.showProgramDetails && !showPreview) {
         Row(
@@ -2066,8 +2092,45 @@ private fun GuideHeader(
         }
         return
     }
+    val previewBox: @Composable () -> Unit = {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(liveCorner()))
+                    .background(Color.Black)
+            ) {
+                // The video itself is drawn by the guide, over this spot (one view for the
+                // preview and full screen); this just reports where the preview window is.
+                Box(Modifier.fillMaxSize().onGloballyPositioned { onPreviewBounds(it.boundsInRoot()) })
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onPreviewBounds(null) } }
+                val overlay = when {
+                    playingKey == null -> "Press OK on a channel to preview"
+                    playbackError != null -> null // shown with its reason below
+                    playbackBuffering -> "Loading…"
+                    else -> null
+                }
+                overlay?.let {
+                    LiveText(it, modifier = Modifier.align(Alignment.Center), color = NuvioTheme.colors.TextSecondary, size = 14.sp)
+                }
+                playbackError?.let {
+                    PlayerStatusMessage("Reconnecting…", it, modifier = Modifier.align(Alignment.Center), compact = true)
+                }
+                catchupTitle?.let {
+                    LiveText(
+                        "ARCHIVE · $it",
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                            .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                        size = 12.sp
+                    )
+                }
+            }
+    }
     // Standard or small ("Small info & preview"): the small one leaves room for more channels.
     val small = settings.smallHeader
+    val previewFirst = settings.modernGuide && showPreview && settings.showProgramDetails
+    val modernHero = previewFirst && channel != null
+    val fromStartFocus = remember { FocusRequester() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2075,8 +2138,9 @@ private fun GuideHeader(
             .padding(start = 64.dp, end = 32.dp, top = if (small) 12.dp else 20.dp, bottom = if (small) 4.dp else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(if (small) 16.dp else 20.dp)
     ) {
+        if (previewFirst) previewBox()
         // Posters off: just the channel logo, in a logo-shaped space (not a poster box).
-        if (settings.showProgramDetails && channel != null && !settings.showPosters) {
+        if (settings.showProgramDetails && channel != null && !settings.showPosters && !previewFirst) {
             Box(
                 modifier = Modifier.width(if (small) 96.dp else 130.dp).fillMaxHeight(),
                 contentAlignment = Alignment.Center
@@ -2085,7 +2149,7 @@ private fun GuideHeader(
             }
         }
         // Poster of the highlighted show (channel logo when there isn't one).
-        if (settings.showProgramDetails && channel != null && settings.showPosters) {
+        if (settings.showProgramDetails && channel != null && settings.showPosters && !previewFirst) {
             val posterShape = RoundedCornerShape(liveCorner())
             Box(
                 modifier = Modifier
@@ -2184,41 +2248,60 @@ private fun GuideHeader(
                 LiveText(status, color = NuvioTheme.colors.TextSecondary)
             }
         }
-        // Preview only (info panel off): keep it at the right, as usual.
-        if (showPreview) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(liveCorner()))
-                    .background(Color.Black)
+        // Preview: at the right of the info (classic), or first in the modern guide.
+        if (showPreview && !previewFirst) previewBox()
+        // Modern guide: Watch and From the start, at the right.
+        if (modernHero && channel != null) {
+            Column(
+                modifier = Modifier.width(if (small) 170.dp else 200.dp).fillMaxHeight(),
+                verticalArrangement = Arrangement.Center
             ) {
-                // The video itself is drawn by the guide, over this spot (one view for the
-                // preview and full screen); this just reports where the preview window is.
-                Box(Modifier.fillMaxSize().onGloballyPositioned { onPreviewBounds(it.boundsInRoot()) })
-                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onPreviewBounds(null) } }
-                val overlay = when {
-                    playingKey == null -> "Press OK on a channel to preview"
-                    playbackError != null -> null // shown with its reason below
-                    playbackBuffering -> "Loading…"
-                    else -> null
-                }
-                overlay?.let {
-                    LiveText(it, modifier = Modifier.align(Alignment.Center), color = NuvioTheme.colors.TextSecondary, size = 14.sp)
-                }
-                playbackError?.let {
-                    PlayerStatusMessage("Reconnecting…", it, modifier = Modifier.align(Alignment.Center), compact = true)
-                }
-                catchupTitle?.let {
-                    LiveText(
-                        "ARCHIVE · $it",
-                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                            .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp),
-                        size = 12.sp
-                    )
+                HeroButton("Watch", filled = true, modifier = Modifier.then(if (watchFocus != null) Modifier.focusRequester(watchFocus) else Modifier),
+                    onDown = onWatchDown, onClick = onWatch ?: {}, right = if (onFromStart != null) fromStartFocus else null)
+                if (onFromStart != null) {
+                    Spacer(Modifier.height(8.dp))
+                    HeroButton("From the start", filled = false, modifier = Modifier.focusRequester(fromStartFocus),
+                        onDown = onWatchDown, onClick = onFromStart, left = watchFocus)
                 }
             }
         }
+    }
+}
+
+/** Watch / From the start in the modern guide's header: white when filled, outlined otherwise. */
+@Composable
+private fun HeroButton(
+    label: String,
+    filled: Boolean,
+    modifier: Modifier,
+    onDown: () -> Unit,
+    onClick: () -> Unit,
+    left: FocusRequester? = null,
+    right: FocusRequester? = null
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(38.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) false
+                else when (e.key) {
+                    Key.DirectionDown -> { onDown(); true }
+                    Key.DirectionLeft -> left?.let { runCatching { it.requestFocus() }.isSuccess } ?: false
+                    Key.DirectionRight -> right?.let { runCatching { it.requestFocus() }.isSuccess } ?: false
+                    else -> false
+                }
+            }
+            .clip(shape)
+            .background(if (filled) Color.White else Color.Transparent)
+            .border(if (focused) 3.dp else 1.dp, if (focused) Color(0xFFF2F4F8) else if (filled) Color.White else GuideLook.ChipBorder, shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        LiveText(label, color = if (filled) GuideLook.AiringText else Color(0xFFE8ECF4), size = 14.sp, weight = FontWeight.ExtraBold)
     }
 }
 
@@ -2295,7 +2378,7 @@ private fun GuideRow(
         val channelFocused = moving || nameFocused
         // The channel picked up to move: its own color (gold), apart from the highlight.
         val cell = if (moving) LiveCellColors(NuvioTheme.colors.Rating, NuvioTheme.colors.Rating, Color.Black)
-            else liveCellColors(focused = nameFocused, idle = guideSurface())
+            else liveCellColors(focused = nameFocused, idle = if (settings.modernGuide) Color.Transparent else guideSurface())
         Row(
             modifier = Modifier
                 .width(channelColWidth)
@@ -2311,9 +2394,9 @@ private fun GuideRow(
                 LiveText(
                     channel.number.toString(),
                     modifier = Modifier.width(gdp(46f)),
-                    color = if (channelFocused) cell.text else NuvioTheme.colors.TextSecondary,
-                    size = gsp(14f),
-                    weight = FontWeight.Medium
+                    color = if (channelFocused) cell.text else if (settings.modernGuide) GuideLook.Number else NuvioTheme.colors.TextSecondary,
+                    size = gsp(if (settings.modernGuide) 12f else 14f),
+                    weight = if (settings.modernGuide) FontWeight.Bold else FontWeight.Medium
                 )
             }
             if (settings.showChannelLogos) {
@@ -2324,21 +2407,41 @@ private fun GuideRow(
                 )
                 Spacer(Modifier.width(8.dp))
             }
+            // Modern guide: the quality word ends up as a small pill right after the name
+            // (from the name itself, else from the last time the channel played).
+            val modernName = if (settings.modernGuide) splitQualityTag(channel.name) else null
+            val pillText = modernName?.second ?: quality.takeIf { settings.modernGuide }
             if (settings.showChannelNames) {
-                LiveText(
-                    channel.name,
-                    modifier = Modifier.weight(1f),
-                    color = cell.text,
-                    size = gsp(14f),
-                    weight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
-                    marquee = focusColumn != null
-                )
+                if (modernName != null) {
+                    LiveText(
+                        modernName.first,
+                        modifier = Modifier.weight(1f, fill = false),
+                        color = cell.text,
+                        size = gsp(13f),
+                        weight = FontWeight.Bold,
+                        marquee = focusColumn != null
+                    )
+                    if (pillText != null && !reorderMode && !moving && visible == null) {
+                        Spacer(Modifier.width(6.dp))
+                        QualityPill(pillText)
+                    }
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    LiveText(
+                        channel.name,
+                        modifier = Modifier.weight(1f),
+                        color = cell.text,
+                        size = gsp(14f),
+                        weight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
+                        marquee = focusColumn != null
+                    )
+                }
             } else {
                 Spacer(Modifier.weight(1f))
             }
             // Quality badge, from the last time this channel played. (Not while managing
-            // visibility, so the eye at the end always has room.)
-            if (quality != null && !reorderMode && !moving && visible == null) {
+            // visibility, so the eye at the end always has room.) The modern guide has the pill.
+            if (quality != null && !settings.modernGuide && !reorderMode && !moving && visible == null) {
                 LiveText(
                     quality,
                     modifier = Modifier
@@ -2500,17 +2603,28 @@ private fun GuideRow(
                 val live = now >= p.startMs && now < p.stopMs
                 val past = p.stopMs <= now
                 val isFocused = focusColumn != null && focusedBlock?.program == p
-                val colors = liveCellColors(
-                    focused = isFocused,
-                    idle = when {
-                        live -> guideSurfaceVariant()
-                        past -> guideSurface().copy(alpha = 0.5f)
-                        else -> guideSurface()
-                    },
-                    idleText = if (past) NuvioTheme.colors.TextSecondary else NuvioTheme.colors.TextPrimary
-                )
                 val marks = titleMarks(p.title)
+                // Modern guide: a live game is a bright white card; everything else a flat dark one.
+                val whiteCard = settings.modernGuide && live && marks.live && !isFocused
+                val colors = when {
+                    whiteCard -> LiveCellColors(GuideLook.Airing, Color.Transparent, GuideLook.AiringText)
+                    settings.modernGuide && !isFocused -> LiveCellColors(
+                        if (past) GuideLook.Card.copy(alpha = 0.5f) else GuideLook.Card,
+                        Color.Transparent,
+                        if (past) NuvioTheme.colors.TextSecondary else NuvioTheme.colors.TextPrimary
+                    )
+                    else -> liveCellColors(
+                        focused = isFocused,
+                        idle = when {
+                            live -> guideSurfaceVariant()
+                            past -> guideSurface().copy(alpha = 0.5f)
+                            else -> guideSurface()
+                        },
+                        idleText = if (past) NuvioTheme.colors.TextSecondary else NuvioTheme.colors.TextPrimary
+                    )
+                }
                 ProgramBlock(
+                    whiteCard = whiteCard,
                     modern = settings.modernGuide,
                     title = marks.title,
                     // "Show times in the guide": start and end under the title.
@@ -2601,7 +2715,9 @@ private fun ProgramBlock(
     /** What's on now: time left, at the end of the title line. */
     timeLeft: String? = null,
     /** The softer look: rounder cells, a lifted highlight with a bright ring. */
-    modern: Boolean = false
+    modern: Boolean = false,
+    /** Modern guide: a live game, drawn as a bright white card with dark text. */
+    whiteCard: Boolean = false
 ) {
     val shape = RoundedCornerShape(if (modern) 12.dp else liveCorner())
     val ringColor = if (modern && LocalLiveSolidHighlight.current.not()) Color(0xFFF2F4F8) else colors.border
@@ -2614,10 +2730,15 @@ private fun ProgramBlock(
             .then(if (modern && focused) Modifier.shadow(10.dp, shape) else Modifier)
             .clip(shape)
             .background(colors.background)
-            .border(if (focused) 3.dp else if (modern) 0.dp else 2.dp, ringColor, shape)
+            .border(
+                if (focused) 3.dp else if (modern && !whiteCard) 1.dp else if (modern) 0.dp else 2.dp,
+                if (modern && !focused && !whiteCard) GuideLook.CardBorder else ringColor,
+                shape
+            )
     ) {
         // The part of the show already gone, shaded, so what's on now fills up as you watch.
-        progress?.let {
+        // (A white card only has the thin bar at the bottom.)
+        progress?.takeIf { !whiteCard }?.let {
             Box(
                 Modifier
                     .fillMaxHeight()
@@ -2679,7 +2800,7 @@ private fun ProgramBlock(
                     modifier = Modifier.fillMaxWidth(),
                     // Dimmer than the title, so the times sit back; a little brighter on the
                     // highlighted show so they stay readable on a solid highlight.
-                    color = colors.text.copy(alpha = if (focused) 0.6f else 0.42f),
+                    color = if (whiteCard) GuideLook.AiringSub else if (modern && !focused) GuideLook.Muted else colors.text.copy(alpha = if (focused) 0.6f else 0.42f),
                     size = gsp(12f),
                     marquee = focused
                 )
@@ -2694,7 +2815,8 @@ private fun ProgramBlock(
                     // Solid highlight fills the block with the accent color, so the bar would
                     // vanish into it: there it takes the highlighted text's color instead.
                     .background(
-                        if (focused && LocalLiveSolidHighlight.current) colors.text.copy(alpha = 0.9f)
+                        if (whiteCard && !focused) GuideLook.AiringBar
+                        else if (focused && LocalLiveSolidHighlight.current) colors.text.copy(alpha = 0.9f)
                         else NuvioTheme.colors.Secondary.copy(alpha = 0.9f)
                     )
             )
