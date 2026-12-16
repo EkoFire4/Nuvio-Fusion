@@ -60,4 +60,14 @@ class SportsLanguageTest {
         assertEquals(false, SportsMatcher.isOtherSportChannel("Sky Sports Main Event"))
         assertEquals(false, SportsMatcher.isOtherSportChannel("TNT Sports 1"))
     }
+
+    @Test
+    fun sportsNewsChannelsAreRecognised() {
+        assertEquals(true, SportsMatcher.isNewsChannel("Sky Sports News HD"))
+        assertEquals(true, SportsMatcher.isNewsChannel("UK: Sky Sports News"))
+        assertEquals(true, SportsMatcher.isNewsChannel("SSN HD"))
+        assertEquals(false, SportsMatcher.isNewsChannel("Sky Sports Premier League"))
+        assertEquals(false, SportsMatcher.isNewsChannel("Sky News"))
+        assertEquals(false, SportsMatcher.isNewsChannel("TNT Sports 1"))
+    }
 }

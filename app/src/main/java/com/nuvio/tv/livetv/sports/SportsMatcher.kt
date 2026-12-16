@@ -39,8 +39,13 @@ internal class SportsMatcher(private val db: EpgDatabase) {
         val byKey = input.channels.associateBy { it.key }
         val names = input.channels.mapNotNull { ch -> if (ch.name.length < 6) null else ch to norm(ch.name.replace("+", " plus ").replace("@", " at ")) }
         val found = HashMap<String, HashMap<String, Found>>()
+        // Events that are themselves guide shows (a studio show on a news channel is a real match).
+        val guideEventIds = HashSet<String>()
         fun add(eventId: String, key: String, score: Int, how: String, program: EpgProgram?) {
             if (key !in byKey || score <= 0) return
+            // A sports news channel (Sky Sports News) is never a channel for a game: it only talks
+            // about it. Your own pick (150 and up) is always kept.
+            if (score < 150 && eventId !in guideEventIds && isNewsChannel(byKey.getValue(key).name)) return
             val m = found.getOrPut(eventId) { HashMap() }
             val cur = m[key]
             if (cur == null || score > cur.score) m[key] = Found(key, score, how, program ?: cur?.program)
@@ -52,6 +57,7 @@ internal class SportsMatcher(private val db: EpgDatabase) {
                 ev.startMs in (input.now - 8 * HOUR)..(input.now + 56 * HOUR)
         }
         var byGuide = 0; var byName = 0; var byNetwork = 0
+        wanted.filter { it.source == EventSource.GUIDE }.forEach { guideEventIds += it.id }
 
         // Shows found in the guide already know their channels.
         wanted.filter { it.source == EventSource.GUIDE }.forEach { ev ->
@@ -552,6 +558,14 @@ internal class SportsMatcher(private val db: EpgDatabase) {
             "f1", "formula 1", "formula one", "motogp", "racing", "golf", "cricket", "tennis", "darts", "snooker",
             "boxing", "wwe", "ufc", "nfl", "nba", "nhl", "mlb", "rugby", "horse racing", "motorsport"
         )
+
+        private val NEWS_CHANNEL_WORDS = listOf("sky sports news", "sports news", "ssn")
+
+        /** True for a sports news channel ("Sky Sports News", "SSN"): it never shows a game itself. */
+        fun isNewsChannel(name: String): Boolean {
+            val n = norm(name)
+            return NEWS_CHANNEL_WORDS.any { hasWord(n, it) }
+        }
 
         /** True for a channel whose name says it is for another sport: "Sky Sports F1", "Sky Sports Golf". */
         fun isOtherSportChannel(name: String): Boolean {
