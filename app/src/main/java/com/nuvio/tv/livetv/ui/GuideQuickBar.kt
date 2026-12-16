@@ -170,7 +170,9 @@ internal fun GuideQuickBar(
     onJump: () -> Unit,
     onCard: (NowCard) -> Unit,
     onDown: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** "Smaller Info Panel": one thin row of cards instead of the tall ones, so more channels fit. */
+    compact: Boolean = false
 ) {
     val cardsFocus = remember { FocusRequester() }
     Column(
@@ -221,7 +223,7 @@ internal fun GuideQuickBar(
             }
         }
         if (cards.isNotEmpty()) {
-            LiveText("NOW ON", color = Color.White.copy(alpha = 0.55f), size = 11.sp, weight = FontWeight.Bold)
+            if (!compact) LiveText("NOW ON", color = Color.White.copy(alpha = 0.55f), size = 11.sp, weight = FontWeight.Bold)
             Row(
                 modifier = Modifier.onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) false
@@ -237,16 +239,26 @@ internal fun GuideQuickBar(
                     QuickItem(Modifier.weight(1f).then(if (i == 0) Modifier.focusRequester(cardsFocus) else Modifier), RoundedCornerShape(14.dp), { onCard(c) }) {
                         val tint = if (c.mine) GOLD.copy(alpha = 0.22f) else Color(0xFF4F8CFF).copy(alpha = 0.20f)
                         Column(
-                            Modifier.fillMaxWidth().height(76.dp)
+                            Modifier.fillMaxWidth().height(if (compact) 58.dp else 76.dp)
                                 .background(Brush.linearGradient(listOf(tint, Color.White.copy(alpha = 0.06f))))
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                                .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 9.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
-                            LiveTag(c.tag, if (c.mine) GOLD else if (c.live) LIVE_RED else Color(0xFF3A4A6B), Color.White)
-                            LiveText(c.title, size = 15.sp, weight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-                            LiveText(c.sub, color = Color.White.copy(alpha = 0.65f), size = 11.sp)
+                            val tagColor = if (c.mine) GOLD else if (c.live) LIVE_RED else Color(0xFF3A4A6B)
+                            if (compact) {
+                                // Tag and title on one line, the channel and time under them.
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    LiveTag(c.tag, tagColor, Color.White)
+                                    LiveText(c.title, size = 14.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                                }
+                                LiveText(c.sub, color = Color.White.copy(alpha = 0.65f), size = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                            } else {
+                                LiveTag(c.tag, tagColor, Color.White)
+                                LiveText(c.title, size = 15.sp, weight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                                LiveText(c.sub, color = Color.White.copy(alpha = 0.65f), size = 11.sp)
+                            }
                             c.progress?.let { p ->
-                                Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.14f))) {
+                                Box(Modifier.padding(top = if (compact) 3.dp else 5.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.14f))) {
                                     Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).height(4.dp).background(Color.White))
                                 }
                             }

@@ -967,7 +967,7 @@ fun LiveTvGuideScreen(
                 val allCards = remember(now / 30_000L, sportsEv, sportsMt, sportsFl, sportsSt.hideScores) {
                     nowOnCards(now, sportsEv, sportsMt, sportsFl, sportsSt.hideScores, settings.use24HourClock)
                 }
-                val cards = if (settings.smallHeader) emptyList() else allCards
+                val cards = allCards
                 val liveShown = cards.any { it.live }
                 LaunchedEffect(liveShown) {
                     if (!liveShown) return@LaunchedEffect
@@ -992,7 +992,8 @@ fun LiveTvGuideScreen(
                         scope.launch { delay(60); runCatching { gridFocus.requestFocus() } }
                     },
                     onCard = { c -> playChannel(c.channel) },
-                    onDown = { runCatching { gridFocus.requestFocus() } }
+                    onDown = { runCatching { gridFocus.requestFocus() } },
+                    compact = settings.smallHeader
                 )
             }
 
