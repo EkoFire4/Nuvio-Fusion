@@ -41,7 +41,7 @@ class PlayerPlayPauseTest {
         every { controller._uiState } returns MutableStateFlow(PlayerUiState())
         every { controller.party } returns party
 
-        controller.onEvent(PlayerEvent.OnPlayPause, showPlaybackControls = false)
+        controller.onEvent(PlayerEvent.OnPlayPause)
 
         return playIntent
     }
