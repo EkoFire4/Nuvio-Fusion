@@ -862,14 +862,21 @@ class SportsRepository @Inject constructor(
     }
 
     private val matchKick = MutableStateFlow(0)
+    private val reportedPicks = HashSet<String>()
     private var lastSummary: String? = null
 
     // Nobody on the Sports page: low priority, out of the way of the guide and the video.
     private suspend fun runMatch() = withContext(if (viewers.value > 0) Dispatchers.Default else com.nuvio.tv.livetv.data.BackgroundWork.quiet) {
         val live = prefs.settings.first()
         val user = prefs.userState.first()
+        // A channel you picked yourself (Fix Channel) counts even when it sits in a group or is
+        // a channel you hid from the guide: you chose it for this, and without this the pick was
+        // silently dropped. Parental locks still win.
+        val pickedKeys: Set<String> = settings.value.let { st ->
+            st.eventChannels.values.map { it.substringBefore('|') } + st.teamChannels.values + st.networkChannels.values
+        }.toSet()
         val channels: List<LiveChannel> = channelStore.displayChannels.value.filter { ch ->
-            ch.key !in user.hiddenChannels && ch.groupId !in user.hiddenGroups &&
+            (ch.key in pickedKeys || (ch.key !in user.hiddenChannels && ch.groupId !in user.hiddenGroups)) &&
                 !ParentalControls.isLocked(ch.groupId, ch.group, live, user.lockedGroups) &&
                 !(ParentalControls.enabled(live) && live.lockAdultContent && ParentalControls.isAdult(ch.name))
         }
@@ -921,6 +928,22 @@ class SportsRepository @Inject constructor(
             _matches.value = SportsAddonChannels.decorate(
                 result.matches, events.value, addonCandidates, s.blocked
             )
+            // A pick that did not take: say so in the Start-Up Report, with why.
+            val st = settings.value
+            val allChannels = channelStore.displayChannels.value.associateBy { it.key }
+            st.eventChannels.forEach { (evId, v) ->
+                val ev = events.value.firstOrNull { it.id == evId } ?: return@forEach
+                if (ev.state == GameState.POST) return@forEach
+                val key = v.substringBefore('|')
+                if (result.matches[evId]?.any { it.channel.key == key } == true) return@forEach
+                val why = when {
+                    allChannels[key] == null -> "that channel is no longer in your playlist"
+                    "$evId|$key" in st.blocked -> "it is also marked Not this channel"
+                    else -> "the channel is locked by parental controls or the game is outside the days being matched"
+                }
+                val line = "Sports: your pick for ${ev.title} was not used: $why"
+                if (reportedPicks.add(line)) LiveTvLoadReport.add(line)
+            }
             if (result.summary != lastSummary) {
                 lastSummary = result.summary
                 LiveTvLoadReport.add(result.summary)
