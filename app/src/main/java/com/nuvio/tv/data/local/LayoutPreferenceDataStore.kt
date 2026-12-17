@@ -251,7 +251,7 @@ class LayoutPreferenceDataStore @Inject constructor(
     val calendarViewMode: Flow<CalendarViewMode> = profileFlow { prefs ->
         prefs[calendarViewModeKey]
             ?.let { stored -> CalendarViewMode.entries.firstOrNull { it.name == stored } }
-            ?: CalendarViewMode.MONTH
+            ?: CalendarViewMode.AGENDA
     }
 
     /** Fusion: the Calendar sidebar entry is hidden until the user turns it on. */
