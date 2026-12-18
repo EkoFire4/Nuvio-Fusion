@@ -32,3 +32,33 @@ class SportsTablesTest {
         assertEquals(listOf("UK | TNT SPORTS 1 FHD", "UK: TNT Sports 1 SD"), found.getValue("TNT Sports 1").map { it.name })
     }
 }
+
+class FormTest {
+    private fun team(id: String) = TeamInfo("l", id, id, id, id, null, null, null, null)
+
+    private fun game(start: Long, mine: String, myScore: Int, other: String, otherScore: Int, state: GameState = GameState.POST) = SportsEvent(
+        id = "$start", leagueId = "l", startMs = start, hasTime = true, state = state, title = "", subtitle = null, status = null,
+        away = Side(team(other), otherScore.toString(), null, otherScore > myScore, false),
+        home = Side(team(mine), myScore.toString(), null, myScore > otherScore, true)
+    )
+
+    @Test
+    fun lastFiveFinishedGamesOldestFirst() {
+        val games = listOf(
+            game(1, "a", 2, "b", 0), game(2, "a", 1, "b", 1), game(3, "a", 0, "b", 3),
+            game(4, "a", 4, "b", 1), game(5, "a", 2, "b", 1), game(6, "a", 0, "b", 1),
+            game(7, "a", 0, "b", 0, GameState.PRE)
+        )
+        assertEquals(listOf('D', 'L', 'W', 'W', 'L'), formOf(games, "a"))
+    }
+
+    @Test
+    fun theTeamOnTheOtherSideIsReadToo() {
+        assertEquals(listOf('W'), formOf(listOf(game(1, "a", 0, "b", 2)), "b"))
+    }
+
+    @Test
+    fun otherTeamsGamesAreIgnored() {
+        assertEquals(emptyList<Char>(), formOf(listOf(game(1, "a", 2, "b", 0)), "c"))
+    }
+}

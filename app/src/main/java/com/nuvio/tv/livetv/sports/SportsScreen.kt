@@ -712,7 +712,8 @@ private fun SportsHub(
                         remember(leagues) {
                             leagues.filter { it.espnPath != null && it.kind == LeagueKind.TEAMS && !it.schoolNames && !it.id.endsWith("_cup") && !it.id.endsWith(".fa") }
                         },
-                        firstContent, body
+                        firstContent, body,
+                        loadForm = { l, teamId -> viewModel.repo.form(l, teamId) }
                     ) { viewModel.repo.table(it) }
                 }
             }

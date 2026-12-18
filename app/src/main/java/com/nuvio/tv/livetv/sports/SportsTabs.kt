@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -201,6 +204,7 @@ internal fun TablesPage(
     leagues: List<League>,
     first: FocusRequester,
     modifier: Modifier,
+    loadForm: suspend (League, String) -> List<Char>,
     load: suspend (League) -> List<LeagueTable>?
 ) {
     var picked by remember { mutableStateOf<String?>(null) }
@@ -230,7 +234,7 @@ internal fun TablesPage(
             else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
                 tables.forEach { table ->
                     item { TableHeading(table) }
-                    items(table.lines) { line -> TableRowLine(line) }
+                    items(table.lines) { line -> TableRowLine(line, league) { loadForm(league, it) } }
                 }
             }
         }
@@ -247,8 +251,12 @@ private fun TableHeading(table: LeagueTable) {
 
 /** Highlightable, so the remote can scroll the table. */
 @Composable
-private fun TableRowLine(line: TableLine) {
+private fun TableRowLine(line: TableLine, league: League, loadForm: suspend (String) -> List<Char>) {
     var focused by remember { mutableStateOf(false) }
+    // Loaded only for rows on screen, since a lazy list composes just the visible ones.
+    val form by produceState<List<Char>>(emptyList(), line.teamId, league.id) {
+        if (line.teamId.isNotEmpty()) value = loadForm(line.teamId)
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -261,6 +269,24 @@ private fun TableRowLine(line: TableLine) {
     ) {
         LiveText("${line.position}", color = SportsLook.Dim, size = 13.sp, modifier = Modifier.width(34.dp))
         LiveText(line.team, color = Color.White, size = 13.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        FormDots(form)
         line.values.forEach { LiveText(it, color = Color.White, size = 13.sp, modifier = Modifier.width(52.dp), align = TextAlign.End) }
+    }
+}
+
+/** The last results, oldest to newest: green win, grey draw, red loss. Always five slots wide so rows line up. */
+@Composable
+private fun FormDots(form: List<Char>) {
+    Row(Modifier.width(76.dp).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(5) { i ->
+            val result = form.getOrNull(form.size - 5 + i)
+            val color = when (result) {
+                'W' -> Color(0xFF2ECC71)
+                'D' -> Color(0xFF8A93A6)
+                'L' -> Color(0xFFE5484D)
+                else -> Color.White.copy(alpha = 0.08f)
+            }
+            Box(Modifier.size(8.dp).background(color, CircleShape))
+        }
     }
 }
