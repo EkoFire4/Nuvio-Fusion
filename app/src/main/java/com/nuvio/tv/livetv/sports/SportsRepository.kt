@@ -1173,6 +1173,26 @@ class SportsRepository @Inject constructor(
         runCatching { parseTables(feeds.standingsRaw(league)) }.getOrNull()
     }
 
+    private val formCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Char>>>()
+    private val formGate = Semaphore(4)
+
+    /**
+     * A team's last five results as W, D or L (oldest first), for the table's form column.
+     * Kept 15 minutes, and at most four requests at once so a long table doesn't flood the feed.
+     * Empty when it couldn't be fetched.
+     */
+    internal suspend fun form(league: League, teamId: String): List<Char> = withContext(Dispatchers.IO) {
+        val path = league.espnPath ?: return@withContext emptyList()
+        val key = "$path|$teamId"
+        formCache[key]?.takeIf { System.currentTimeMillis() - it.first < 15 * 60_000L }?.let { return@withContext it.second }
+        formGate.withPermit {
+            runCatching { formOf(SportsFeeds.parseSchedule(league, feeds.teamScheduleRaw(path, teamId, fixtures = false)), teamId) }
+                .getOrNull()
+                ?.also { formCache[key] = System.currentTimeMillis() to it }
+                ?: emptyList()
+        }
+    }
+
     // ------------------------------------------------------------------ days
 
     fun dayStart(offset: Int): Long = Calendar.getInstance().apply {
