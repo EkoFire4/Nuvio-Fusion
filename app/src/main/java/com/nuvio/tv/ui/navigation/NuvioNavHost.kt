@@ -1283,6 +1283,12 @@ private fun PlaybackNavHost(
                         )
                     )
                 },
+                onOpenSports = {
+                    navController.navigate(Screen.Sports.route) {
+                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                        launchSingleTop = true
+                    }
+                },
                 onOpenLiveTv = {
                     // Put the guide underneath, so Back from full screen lands on the guide
                     // with this channel highlighted (not back in search).

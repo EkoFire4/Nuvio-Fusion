@@ -62,3 +62,43 @@ class FormTest {
         assertEquals(emptyList<Char>(), formOf(listOf(game(1, "a", 2, "b", 0)), "c"))
     }
 }
+
+class SportsSearchTest {
+    private fun team(id: String, name: String) = TeamInfo("eng.1", id, name, name, name.take(3).uppercase(), null, null, null, null)
+
+    private fun game(id: String, start: Long, home: String, away: String, state: GameState) = SportsEvent(
+        id = id, leagueId = "eng.1", startMs = start, hasTime = true, state = state, title = "$away at $home", subtitle = null, status = null,
+        away = Side(team("a$id", away), if (state == GameState.PRE) null else "1", null, false, false),
+        home = Side(team("h$id", home), if (state == GameState.PRE) null else "1", null, false, true)
+    )
+
+    private val now = 10L * 24 * 60 * 60 * 1000
+    private val hour = 60L * 60 * 1000
+
+    @Test
+    fun liveFirstThenNextThenResults() {
+        val games = listOf(
+            game("done", now - 5 * hour, "Arsenal", "Chelsea", GameState.POST),
+            game("later", now + 30 * hour, "Fulham", "Arsenal", GameState.PRE),
+            game("live", now - hour, "Arsenal", "Spurs", GameState.LIVE),
+            game("other", now + hour, "Everton", "Wolves", GameState.PRE)
+        )
+        assertEquals(listOf("live", "later", "done"), searchSportsEvents(games, "arsenal", now).map { it.id })
+    }
+
+    @Test
+    fun everyWordMustMatchAndPrefixesCount() {
+        val games = listOf(game("g", now + hour, "Arsenal", "Chelsea", GameState.PRE))
+        assertEquals(listOf("g"), searchSportsEvents(games, "arse chel", now).map { it.id })
+        assertEquals(emptyList<String>(), searchSportsEvents(games, "arsenal spurs", now).map { it.id })
+    }
+
+    @Test
+    fun oldAndFarAwayGamesAreLeftOut() {
+        val games = listOf(
+            game("old", now - 3 * 24 * hour, "Arsenal", "Chelsea", GameState.POST),
+            game("far", now + 15 * 24 * hour, "Arsenal", "Chelsea", GameState.PRE)
+        )
+        assertEquals(emptyList<String>(), searchSportsEvents(games, "arsenal", now).map { it.id })
+    }
+}
