@@ -8,7 +8,7 @@ import org.json.JSONObject
  */
 
 /** [zoneColor]: ESPN's own color for this row's qualification zone (promotion, Europe, relegation…), when it gives one. */
-internal data class TableLine(val position: Int, val team: String, val values: List<String>, val zoneColor: String? = null, val zoneNote: String? = null)
+internal data class TableLine(val position: Int, val team: String, val values: List<String>, val zoneColor: String? = null, val zoneNote: String? = null, val teamId: String = "")
 
 internal data class LeagueTable(val name: String, val columns: List<String>, val lines: List<TableLine>)
 
@@ -27,6 +27,7 @@ internal fun parseTables(raw: String): List<LeagueTable> {
                 val entry = entries.optJSONObject(i) ?: return@mapNotNull null
                 val team = entry.optJSONObject("team")?.optString("displayName").orEmpty()
                 if (team.isBlank()) return@mapNotNull null
+                val teamId = entry.optJSONObject("team")?.optString("id").orEmpty()
                 val stats = HashMap<String, String>()
                 val list = entry.optJSONArray("stats")
                 for (j in 0 until (list?.length() ?: 0)) {
@@ -38,7 +39,7 @@ internal fun parseTables(raw: String): List<LeagueTable> {
                 val note = entry.optJSONArray("note")?.optJSONObject(0)
                 val zoneColor = note?.optString("color")?.takeIf { it.isNotBlank() }
                 val zoneNote = note?.optString("description")?.takeIf { it.isNotBlank() }
-                Triple(team, stats, zoneColor to zoneNote)
+                Triple(team, stats, Triple(zoneColor, zoneNote, teamId))
             }
             val columns = TABLE_COLUMNS.filter { (key, _) -> rows.any { !it.second[key].isNullOrBlank() } }
             val ranked = rows.sortedBy { it.second["rank"]?.toIntOrNull()?.takeIf { r -> r > 0 } ?: Int.MAX_VALUE }
@@ -46,7 +47,7 @@ internal fun parseTables(raw: String): List<LeagueTable> {
                 name = node.optString("name"),
                 columns = columns.map { it.second },
                 lines = ranked.mapIndexed { i, (team, stats, zone) ->
-                    TableLine(i + 1, team, columns.map { stats[it.first].orEmpty() }, zone.first, zone.second)
+                    TableLine(i + 1, team, columns.map { stats[it.first].orEmpty() }, zone.first, zone.second, zone.third)
                 }
             )
         }
@@ -56,6 +57,28 @@ internal fun parseTables(raw: String): List<LeagueTable> {
     walk(JSONObject(raw))
     return out
 }
+
+/**
+ * A team's last [count] finished games as W, D or L, oldest first (the newest is on the right,
+ * like a league table's form column). Games without a score (postponed, abandoned) are skipped.
+ */
+internal fun formOf(events: List<SportsEvent>, teamId: String, count: Int = 5): List<Char> =
+    events.asSequence()
+        .filter { it.state == GameState.POST && it.hasScore }
+        .mapNotNull { ev ->
+            val mine = ev.sides.firstOrNull { it.team.id == teamId } ?: return@mapNotNull null
+            val theirs = ev.sides.firstOrNull { it !== mine } ?: return@mapNotNull null
+            ev.startMs to when {
+                mine.winner -> 'W'
+                theirs.winner -> 'L'
+                else -> 'D'
+            }
+        }
+        .sortedByDescending { it.first }
+        .take(count)
+        .map { it.second }
+        .toList()
+        .reversed()
 
 /** A league's or broadcaster's own channel, and the names playlists give it. */
 internal data class SportsNetwork(val region: String, val name: String, val aliases: List<String> = emptyList())
