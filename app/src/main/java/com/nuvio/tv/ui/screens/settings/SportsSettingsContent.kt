@@ -49,6 +49,13 @@ import kotlinx.coroutines.delay
 
 private val REMIND_TIMES = listOf(0, 5, 10, 15, 30, 60)
 
+private val LANGUAGES = listOf(
+    "" to "No preference", "en" to "English", "de" to "German", "fr" to "French", "es" to "Spanish",
+    "it" to "Italian", "nl" to "Dutch", "pt" to "Portuguese", "tr" to "Turkish", "ar" to "Arabic", "pl" to "Polish"
+)
+
+private fun languageLabel(code: String): String = LANGUAGES.firstOrNull { it.first == code }?.second ?: "No preference"
+
 private fun remindLabel(m: Int): String = if (m <= 0) "When it starts" else "$m minutes before"
 
 /** Sports, in Nuvio's settings (next to Live TV). */
@@ -127,6 +134,12 @@ fun SportsSettingsContent(
                         { update { it.copy(scoreOnInfoBar = !it.scoreOnInfoBar) } }
                     )
                     SettingsToggleRow(
+                        "Classic Match Cards",
+                        "Match lists use the cards with full team colour bands. Off: the time in team colours on the left, and the channel underneath. My Sports rows always use the colour bands",
+                        s.classicSmallCards,
+                        { update { it.copy(classicSmallCards = !it.classicSmallCards) } }
+                    )
+                    SettingsToggleRow(
                         "Video Window in Sports",
                         "Games play in a window on the Sports page while you browse. Off: games open full screen, and the page uses the whole width",
                         s.videoWindow,
@@ -137,6 +150,13 @@ fun SportsSettingsContent(
                         "Leaves out games none of your channels show. Games of teams you follow always show",
                         s.onlyOnMyChannels,
                         { update { it.copy(onlyOnMyChannels = !it.onlyOnMyChannels) } }
+                    )
+                    SettingsActionRow(
+                        title = "Preferred Language",
+                        subtitle = "Channels that look like they're in this language are listed first for each game. Others stay in the list",
+                        value = languageLabel(s.language),
+                        leadingIcon = Icons.Default.Notifications,
+                        onClick = { dialog = "language" }
                     )
                     SettingsToggleRow(
                         "Best Channel First",
@@ -221,6 +241,13 @@ fun SportsSettingsContent(
                 SportsCatalog.regions.map { SettingsPickerOption(it.first, it.second) },
             selectedValue = s.region,
             onOptionSelected = { v -> update { it.copy(region = v) }; close() },
+            onDismiss = close
+        )
+        "language" -> SettingsSingleChoiceDialog(
+            title = "Preferred language",
+            options = LANGUAGES.map { SettingsPickerOption(it.first, it.second) },
+            selectedValue = s.language,
+            onOptionSelected = { v -> update { it.copy(language = v) }; close() },
             onDismiss = close
         )
         "remind" -> SettingsSingleChoiceDialog(

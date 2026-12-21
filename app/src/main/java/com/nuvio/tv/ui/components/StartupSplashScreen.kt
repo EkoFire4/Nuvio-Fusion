@@ -1,5 +1,24 @@
 package com.nuvio.tv.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.airbnb.lottie.LottieComposition
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
+import com.nuvio.tv.domain.model.AppTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,28 +116,105 @@ fun StartupSplashScreen(
             )
         }
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            // Live TV fork: "Nuvio + IPTV" logo (in the theme's colors) and what the app does.
-            BrandWordmark(
-                modifier = Modifier.height(48.dp),
-                contentDescription = com.nuvio.tv.livetv.branding.LiveTvBranding.APP_NAME,
-                drawableOverride = com.nuvio.tv.livetv.branding.LiveTvBranding.iptvWordmark(
-                    brandWordmarkRes ?: NuvioTheme.currentTheme.brandWordmarkResource
+        val animationRes = fusionSplashAnimation(NuvioTheme.currentTheme)
+        val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(animationRes))
+        if (composition != null) {
+            FusionLaunchLockup(composition = composition!!)
+        } else {
+            // Animation not ready (or failed to load): the plain wordmark, as before.
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                // Live TV fork: "Nuvio Fusion" logo (in the theme's colors) and what the app does.
+                BrandWordmark(
+                    modifier = Modifier.height(48.dp),
+                    contentDescription = com.nuvio.tv.livetv.branding.LiveTvBranding.APP_NAME,
+                    drawableOverride = com.nuvio.tv.livetv.branding.LiveTvBranding.iptvWordmark(
+                        brandWordmarkRes ?: NuvioTheme.currentTheme.brandWordmarkResource
+                    )
                 )
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+                androidx.tv.material3.Text(
+                    text = com.nuvio.tv.livetv.branding.LiveTvBranding.TAGLINE,
+                    color = Color(0xFFC8CDD7).copy(alpha = 0.85f),
+                    fontSize = 16.sp
+                )
+                // Clear room between the tagline and the loading circle (they never overlap: they're
+                // stacked, and this gap keeps them visually apart too).
+                Spacer(modifier = Modifier.height(56.dp))
+                LoadingIndicator(modifier = Modifier.size(NuvioTheme.spacing.xxxl))
+            }
+        }
+    }
+}
+
+
+private val FusionFont = FontFamily(Font(R.font.poppins_bold, FontWeight.Bold))
+
+/** The original Nuvio launch animation for the theme's colour, with "FUSION" added under it. */
+@androidx.annotation.RawRes
+private fun fusionSplashAnimation(theme: AppTheme): Int = when (theme) {
+    AppTheme.JADE -> R.raw.fusion_splash_emerald
+    AppTheme.ARCTIC_BLUE -> R.raw.fusion_splash_arctic_blue
+    AppTheme.GOLD -> R.raw.fusion_splash_copper
+    AppTheme.ROSE_GOLD -> R.raw.fusion_splash_rose_gold
+    AppTheme.GRAPHITE -> R.raw.fusion_splash_graphite
+    else -> R.raw.fusion_splash
+}
+
+/**
+ * Plays the Lottie once (the mark breaks apart, spirals into a ring, re-forms, NUVIO draws itself),
+ * then fades FUSION in letter by letter under NUVIO, flush with its first and last letter.
+ * Measurements are in the Lottie's own 720-unit space (final NUVIO lettering: x 284-614, y 324-384).
+ */
+@Composable
+private fun FusionLaunchLockup(composition: LottieComposition) {
+    val boxSize = 480.dp
+    val unit = boxSize / 720f
+    val progress by animateLottieCompositionAsState(composition, iterations = 1)
+    val finished = progress >= 0.999f
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(finished) {
+        if (finished) reveal.animateTo(1f, tween(durationMillis = 800, easing = LinearEasing))
+    }
+    val letters = "FUSION"
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.align(Alignment.Center).size(boxSize)) {
+            LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.fillMaxSize())
+            Row(
+                modifier = Modifier
+                    .offset(x = unit * 284f, y = unit * 397f)
+                    .width(unit * 330f),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                letters.forEachIndexed { index, letter ->
+                    val t = ((reveal.value - index * 0.12f) / 0.4f).coerceIn(0f, 1f)
+                    Text(
+                        text = letter.toString(),
+                        color = Color.White,
+                        fontFamily = FusionFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = with(LocalDensity.current) { (unit * 36f).toSp() },
+                        modifier = Modifier.graphicsLayer {
+                            alpha = t
+                            translationY = (1f - t) * 6.dp.toPx()
+                        }
+                    )
+                }
+            }
+        }
+        Column(
+            modifier = Modifier.align(Alignment.Center).offset(y = unit * 80f + 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             androidx.tv.material3.Text(
                 text = com.nuvio.tv.livetv.branding.LiveTvBranding.TAGLINE,
                 color = Color(0xFFC8CDD7).copy(alpha = 0.85f),
                 fontSize = 16.sp
             )
-            // Clear room between the tagline and the loading circle (they never overlap: they're
-            // stacked, and this gap keeps them visually apart too).
-            Spacer(modifier = Modifier.height(56.dp))
+            Spacer(modifier = Modifier.height(40.dp))
             LoadingIndicator(modifier = Modifier.size(NuvioTheme.spacing.xxxl))
         }
     }
