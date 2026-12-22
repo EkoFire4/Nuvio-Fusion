@@ -32,6 +32,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1973,6 +1976,13 @@ private fun LegacySidebarButton(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    // Tablets and phones (anything that isn't a TV) have no remote, and the TV card above ignores
+    // a finger tap there, so touch gets its own tap handler. TVs never get it: their path is unchanged.
+    val sidebarContext = LocalContext.current
+    val isTelevision = remember {
+        sidebarContext.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+    }
+    val currentOnClick by rememberUpdatedState(onClick)
     val itemShape = NuvioTheme.shapes.navItem
     val calm = isMenuEntry(iconRes, icon)
     val backgroundColor by animateColorAsState(
@@ -2031,7 +2041,11 @@ private fun LegacySidebarButton(
                 transformOrigin = TransformOrigin.Center
             }
             .focusProperties { canFocus = expanded }
-            .onFocusChanged { isFocused = it.hasFocus },
+            .onFocusChanged { isFocused = it.hasFocus }
+            .then(
+                if (isTelevision) Modifier
+                else Modifier.pointerInput(Unit) { detectTapGestures { currentOnClick() } }
+            ),
         colors = CardDefaults.colors(
             containerColor = backgroundColor,
             focusedContainerColor = backgroundColor,
