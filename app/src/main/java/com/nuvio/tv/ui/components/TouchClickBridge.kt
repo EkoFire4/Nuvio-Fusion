@@ -17,11 +17,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.RootForTest
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 
 /**
  * Makes the TV-style buttons and cards answer a finger tap on phones and tablets.
@@ -32,7 +33,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
  * button. On a TV this does nothing at all (the content is drawn without the wrapper), so the
  * remote path is exactly what it was.
  */
-@OptIn(InternalComposeUiApi::class)
+@OptIn(InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun TouchClickBridge(content: @Composable () -> Unit) {
     val context = LocalContext.current
