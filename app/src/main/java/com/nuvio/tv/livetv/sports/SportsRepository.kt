@@ -84,11 +84,6 @@ class SportsRepository @Inject constructor(
     }
     private val dir = File(context.filesDir, "sports").apply { mkdirs() }
 
-    /** Esencial Sport's events: the fixtures whose stream we serve ourselves. Empty until loaded. */
-    private val addonFeed = SportsAddonFeed(dir)
-
-    @Volatile
-    private var addonCandidates: List<AddonEvent> = emptyList()
 
     val settings: StateFlow<SportsSettings> = prefs.sportsSettingsJson
         .map { SportsSettings.fromJson(it) }
@@ -341,7 +336,6 @@ class SportsRepository @Inject constructor(
                 runCatching { updatePast(System.currentTimeMillis()) }.onFailure { Log.w(TAG, "Sports past days update failed", it) }
                 runCatching { updateTsdb(System.currentTimeMillis(), force) }.onFailure { Log.w(TAG, "Non-league update failed", it) }
                 runCatching { updateSchedules(System.currentTimeMillis(), force) }.onFailure { Log.w(TAG, "Team schedules update failed", it) }
-                runCatching { refreshAddonFeed(force) }.onFailure { Log.w(TAG, "Addon feed update failed", it) }
             }
             if (active && System.currentTimeMillis() - lastFixtures > 12 * HOUR) {
                 lastFixtures = System.currentTimeMillis()
@@ -353,17 +347,6 @@ class SportsRepository @Inject constructor(
 
     /** When this league's scores last arrived from the scores service (null: never). */
     fun scoresFetchedAt(leagueId: String): Long? = leagueData.value[leagueId]?.fetchedAt
-
-    /**
-     * Loads the addon's event feed beside the other sources. An empty answer keeps what we already
-     * had: a feed that is down or not deployed yet must not take away links the page was using, and
-     * `SportsAddonChannels.decorate` with an empty list changes nothing anyway.
-     */
-    private fun refreshAddonFeed(force: Boolean) {
-        val base = addonBaseUrl
-        if (base.isBlank()) return
-        addonFeed.events(base, force).let { if (it.isNotEmpty()) addonCandidates = it }
-    }
 
     private suspend fun updateOnce(now: Long) {
         val s = settings.value
@@ -910,7 +893,7 @@ class SportsRepository @Inject constructor(
                         )
                     )
                     soon.forEach { ev -> matchCache.store(ev, quick.matches[ev.id].orEmpty(), now) }
-                    _matches.value = SportsAddonChannels.decorate(quick.matches, soon, addonCandidates, s.blocked)
+                    _matches.value = quick.matches
                 }
             }
             // Sports ESPN doesn't cover, and names you follow, from the guide: yesterday to tomorrow.
@@ -944,9 +927,7 @@ class SportsRepository @Inject constructor(
             val tookMs = System.currentTimeMillis() - startedAt
             Log.i(TAG, "Sports matching: ${todo.size} of ${allEvents.size} games matched, rest reused, ${tookMs} ms")
             if (todo.isNotEmpty() && tookMs > 3000) LiveTvLoadReport.add("Sports: matched ${todo.size} of ${allEvents.size} games in ${tookMs / 1000} s")
-            _matches.value = SportsAddonChannels.decorate(
-                merged, allEvents, addonCandidates, s.blocked
-            )
+            _matches.value = merged
             // A pick that did not take: say so in the Start-Up Report, with why.
             val st = settings.value
             val allChannels = channelStore.displayChannels.value.associateBy { it.key }
@@ -1241,15 +1222,6 @@ class SportsRepository @Inject constructor(
     companion object {
         private const val TAG = "Sports"
 
-        /**
-         * Where Esencial Sport's events come from. Blank disables the whole path, so a build
-         * without the addon behaves exactly as before this existed.
-         *
-         * The sports addon's own public host, with no path: `GET {base}/events.json` answers for
-         * everyone. A path would be an installation token, and baking one into the app would hand
-         * every device that installation's configured sports.
-         */
-        const val addonBaseUrl = "https://esencialsport.attendanceos.app"
         private const val MINUTE = 60_000L
         private const val HOUR = 60 * MINUTE
         private const val DAY = 24 * HOUR
