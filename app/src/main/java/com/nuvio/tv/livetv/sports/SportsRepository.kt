@@ -863,24 +863,7 @@ class SportsRepository @Inject constructor(
 
     private val matchKick = MutableStateFlow(0)
 
-    /**
-     * Channels already worked out for a game, kept so the next pass only matches games that are new
-     * or changed instead of starting from scratch. Dropped whole whenever something the match
-     * depends on changes (your channels, picks, guide time shift, the guide itself).
-     */
-    private class CachedMatch(val sig: Int, val list: List<ChannelMatch>, val at: Long)
-    private val matchCache = HashMap<String, CachedMatch>()
-    private var matchCtxSig = 0
-
-    private fun eventSig(ev: SportsEvent): Int =
-        listOf(ev.id, ev.leagueId, ev.startMs, ev.state, ev.title, ev.broadcasts, ev.hasTime, ev.source,
-            ev.guideHits.map { it.first }).hashCode()
-
-    /** Games on now or soon get looked at again often (the guide fills in late); the rest rarely. */
-    private fun matchTtl(ev: SportsEvent, now: Long): Long =
-        if (ev.startMs in (now - 3 * 60 * MINUTE)..(now + 3 * 60 * MINUTE)) 15 * MINUTE else 3 * 60 * MINUTE
-    private val reportedPicks = HashSet<String>()
-    private var lastSummary: String? = null
+    private val matchCache = SportsMatchCache()
 
     // Nobody on the Sports page: low priority, out of the way of the guide and the video.
     private suspend fun runMatch() = withContext(if (viewers.value > 0) Dispatchers.Default else com.nuvio.tv.livetv.data.BackgroundWork.quiet) {
@@ -910,7 +893,7 @@ class SportsRepository @Inject constructor(
                 s.hashCode(), user.channelQuality.hashCode(), broadcastRules.value.hashCode(),
                 runCatching { guideDb.parts() }.getOrNull().hashCode()
             ).hashCode()
-            if (ctxSig != matchCtxSig) { matchCache.clear(); matchCtxSig = ctxSig }
+            matchCache.context(ctxSig)
             val startedAt = System.currentTimeMillis()
             // First run since opening: match the games on now or soon first (these fill the big cards),
             // so they show their channels while the rest of the week is still being worked out.
@@ -924,7 +907,7 @@ class SportsRepository @Inject constructor(
                             settings = s, now = now, broadcastRules = broadcastRules.value
                         )
                     )
-                    soon.forEach { ev -> matchCache[ev.id] = CachedMatch(eventSig(ev), quick.matches[ev.id].orEmpty(), now) }
+                    soon.forEach { ev -> matchCache.store(ev, quick.matches[ev.id].orEmpty(), now) }
                     _matches.value = SportsAddonChannels.decorate(quick.matches, soon, addonCandidates, s.blocked)
                 }
             }
@@ -941,10 +924,7 @@ class SportsRepository @Inject constructor(
             guideData.value = days
             val allEvents = events.value
             // Only games that are new, changed or stale are matched again; the rest keep what they had.
-            val todo = allEvents.filter { ev ->
-                val c = matchCache[ev.id]
-                c == null || c.sig != eventSig(ev) || now - c.at > matchTtl(ev, now)
-            }
+            val todo = matchCache.needsMatching(allEvents, now)
             val ran = if (todo.isEmpty()) null else matcher.match(
                 SportsMatcher.Input(
                     events = todo,
@@ -956,11 +936,9 @@ class SportsRepository @Inject constructor(
                     broadcastRules = broadcastRules.value
                 )
             )
-            if (ran != null) todo.forEach { ev -> matchCache[ev.id] = CachedMatch(eventSig(ev), ran.matches[ev.id].orEmpty(), now) }
-            val liveIds = allEvents.mapTo(HashSet()) { it.id }
-            matchCache.keys.retainAll(liveIds)
-            val merged = HashMap<String, List<ChannelMatch>>()
-            for (ev in allEvents) matchCache[ev.id]?.list?.takeIf { it.isNotEmpty() }?.let { merged[ev.id] = it }
+            if (ran != null) todo.forEach { ev -> matchCache.store(ev, ran.matches[ev.id].orEmpty(), now) }
+            matchCache.keepOnly(allEvents)
+            val merged = matchCache.matches(allEvents)
             val tookMs = System.currentTimeMillis() - startedAt
             Log.i(TAG, "Sports matching: ${todo.size} of ${allEvents.size} games matched, rest reused, ${tookMs} ms")
             if (todo.isNotEmpty() && tookMs > 3000) LiveTvLoadReport.add("Sports: matched ${todo.size} of ${allEvents.size} games in ${tookMs / 1000} s")
