@@ -864,6 +864,8 @@ class SportsRepository @Inject constructor(
     private val matchKick = MutableStateFlow(0)
 
     private val matchCache = SportsMatchCache()
+    private val reportedPicks = HashSet<String>()
+    private var lastSummary: String? = null
 
     // Nobody on the Sports page: low priority, out of the way of the guide and the video.
     private suspend fun runMatch() = withContext(if (viewers.value > 0) Dispatchers.Default else com.nuvio.tv.livetv.data.BackgroundWork.quiet) {
