@@ -1483,6 +1483,7 @@ private fun FixChannelDialog(ev: SportsEvent, matches: List<ChannelMatch>, hideS
         ChannelPickerDialog(
             title = "Pick the channel for ${ev.title}",
             initial = "",
+            networks = ev.broadcasts,
             viewModel = viewModel,
             onPick = { chosen = it },
             onDismiss = onDismiss
@@ -1493,6 +1494,9 @@ private fun FixChannelDialog(ev: SportsEvent, matches: List<ChannelMatch>, hideS
     SportsDialog(onDismiss = onDismiss, width = 560.dp, header = { GameHeaderBands(ev, hideScores) }) {
         LiveText("Fix the channel", size = 18.sp, weight = FontWeight.Bold)
         LiveText("Take wrong channels off the list, or pick the right one.", color = SportsLook.Dim, size = 12.sp, maxLines = 2)
+        if (ev.broadcasts.isNotEmpty()) {
+            LiveText("Listed on ${ev.broadcasts.joinToString(", ")}.", color = SportsLook.Dim, size = 12.sp, maxLines = 2)
+        }
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.heightIn(max = 260.dp).keepFocusWhileHeld(horizontal = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             itemsIndexed(matches, key = { _, m -> m.channel.key }) { i, m ->
@@ -1540,15 +1544,21 @@ private fun ChannelLine(channel: LiveChannel, detail: String, modifier: Modifier
 private fun ChannelPickerDialog(
     title: String,
     initial: String,
+    networks: List<String> = emptyList(),
     viewModel: SportsViewModel,
     onPick: (LiveChannel) -> Unit,
     onDismiss: () -> Unit
 ) {
     var q by remember { mutableStateOf(initial) }
     val all = remember { viewModel.repo.channelsForPicker() }
-    val list = remember(q, all) {
+    val list = remember(q, all, networks) {
         val n = SportsCatalog.norm(q).trim()
-        if (n.length < 2) emptyList()
+        if (n.length < 2) {
+            // Nothing typed yet: offer the channels named like the network this game is listed on.
+            val nets = networks.map { SportsCatalog.norm(it).trim() }.filter { it.length >= 3 }
+            if (nets.isEmpty()) emptyList()
+            else all.asSequence().filter { ch -> val nm = SportsCatalog.norm(ch.name); nets.any { nm.contains(it) } }.take(20).toList()
+        }
         else all.asSequence().filter { SportsCatalog.norm(it.name).contains(n) }.take(80).toList()
     }
     val field = remember { FocusRequester() }
@@ -1556,6 +1566,9 @@ private fun ChannelPickerDialog(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     SportsDialog(onDismiss = onDismiss, width = 640.dp) {
         LiveText(title, size = 18.sp, weight = FontWeight.Bold, maxLines = 2)
+        if (networks.isNotEmpty()) {
+            LiveText("Listed on ${networks.joinToString(", ")}. Channels named like it are shown first.", color = SportsLook.Dim, size = 12.sp, maxLines = 2)
+        }
         Spacer(Modifier.height(10.dp))
         // ✓ on the keyboard: down to the channels found (no need to press Back first).
         LiveTextField(
