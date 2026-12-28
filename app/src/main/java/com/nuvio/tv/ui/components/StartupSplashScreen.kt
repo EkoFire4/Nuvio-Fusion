@@ -216,10 +216,14 @@ private fun FusionLaunchLockup(composition: LottieComposition, onFinished: () ->
             modifier = Modifier.align(Alignment.Center).offset(y = unit * 170f + 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Hidden while the logo animates; fades in once the FUSION letters are on their way in.
             androidx.tv.material3.Text(
                 text = com.nuvio.tv.livetv.branding.LiveTvBranding.TAGLINE,
                 color = Color(0xFFC8CDD7).copy(alpha = 0.85f),
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                modifier = Modifier.graphicsLayer {
+                    alpha = ((reveal.value - 0.5f) / 0.5f).coerceIn(0f, 1f)
+                }
             )
             Spacer(modifier = Modifier.height(40.dp))
             LoadingIndicator(modifier = Modifier.size(NuvioTheme.spacing.xxxl))
