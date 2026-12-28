@@ -117,9 +117,10 @@ fun StartupSplashScreen(
             )
         }
 
+        // The animated lockup is switched off for now (plain wordmark splash). Flip to true to bring it back.
         val animationRes = fusionSplashAnimation(NuvioTheme.currentTheme)
         val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(animationRes))
-        if (composition != null) {
+        if (USE_ANIMATED_LOCKUP && composition != null) {
             FusionLaunchLockup(composition = composition!!, onFinished = onLockupFinished)
         } else {
             // Animation not ready (or failed to load): the plain wordmark, as before. Nothing to wait for.
@@ -230,3 +231,5 @@ private fun FusionLaunchLockup(composition: LottieComposition, onFinished: () ->
         }
     }
 }
+
+private const val USE_ANIMATED_LOCKUP = false
