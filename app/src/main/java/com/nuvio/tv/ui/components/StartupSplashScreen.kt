@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -130,24 +132,25 @@ fun StartupSplashScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Live TV fork: "Nuvio Fusion" logo (in the theme's colors) and what the app does.
+                // Live TV fork: big "Nuvio Fusion" logo (in the theme's colors), the tagline in spaced
+                // capitals, and a thin sweeping bar while the app loads.
                 BrandWordmark(
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.height(110.dp),
                     contentDescription = com.nuvio.tv.livetv.branding.LiveTvBranding.APP_NAME,
                     drawableOverride = com.nuvio.tv.livetv.branding.LiveTvBranding.iptvWordmark(
                         brandWordmarkRes ?: NuvioTheme.currentTheme.brandWordmarkResource
                     )
                 )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(30.dp))
                 androidx.tv.material3.Text(
-                    text = com.nuvio.tv.livetv.branding.LiveTvBranding.TAGLINE,
-                    color = Color(0xFFC8CDD7).copy(alpha = 0.85f),
-                    fontSize = 16.sp
+                    text = com.nuvio.tv.livetv.branding.LiveTvBranding.TAGLINE
+                        .replace("  ", " ").uppercase(),
+                    color = Color(0xFFB4B2CC),
+                    fontSize = 15.sp,
+                    letterSpacing = 4.sp
                 )
-                // Clear room between the tagline and the loading circle (they never overlap: they're
-                // stacked, and this gap keeps them visually apart too).
-                Spacer(modifier = Modifier.height(56.dp))
-                LoadingIndicator(modifier = Modifier.size(NuvioTheme.spacing.xxxl))
+                Spacer(modifier = Modifier.height(64.dp))
+                SplashSweepBar()
             }
         }
     }
@@ -233,3 +236,35 @@ private fun FusionLaunchLockup(composition: LottieComposition, onFinished: () ->
 }
 
 private const val USE_ANIMATED_LOCKUP = false
+
+/** Thin loading bar: a short highlight sweeps across a faint track. */
+@Composable
+private fun SplashSweepBar() {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "splashSweep")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        ),
+        label = "splashSweepProgress"
+    )
+    val trackWidth = 200.dp
+    val barWidth = 80.dp
+    Box(
+        modifier = Modifier
+            .width(trackWidth)
+            .height(4.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+            .background(Color.White.copy(alpha = 0.12f))
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = (trackWidth - barWidth) * progress)
+                .width(barWidth)
+                .height(4.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                .background(Color(0xFF8F86F2))
+        )
+    }
+}
