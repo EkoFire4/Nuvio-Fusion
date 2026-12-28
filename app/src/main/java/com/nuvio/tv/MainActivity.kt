@@ -1401,26 +1401,11 @@ open class MainActivity : ComponentActivity() {
                             startupLoadingState.complete = true
                         }
                     }
-                    val loadingSplash = shouldShowStartupSplash(
+                    val showSplash = shouldShowStartupSplash(
                         enabled = startupSplashEnabled,
                         complete = startupLoadingState.complete,
                         destination = startupDestination
                     )
-                    // Keep the splash up until the logo animation and the FUSION letters have finished,
-                    // but never longer than 3.5 s after it first appeared.
-                    var splashSeen by remember { mutableStateOf(false) }
-                    var lockupDone by remember { mutableStateOf(false) }
-                    var holdExpired by remember { mutableStateOf(false) }
-                    LaunchedEffect(loadingSplash) {
-                        if (loadingSplash) {
-                            splashSeen = true
-                            lockupDone = false
-                            holdExpired = false
-                            delay(3500)
-                            holdExpired = true
-                        }
-                    }
-                    val showSplash = loadingSplash || (splashSeen && !lockupDone && !holdExpired)
                     val animatedSplashAlpha by animateFloatAsState(
                         targetValue = if (showSplash) 1f else 0f,
                         animationSpec = tween(if (showSplash) 0 else 400),
@@ -1442,7 +1427,6 @@ open class MainActivity : ComponentActivity() {
                             backgroundCacheKey = splashBackground.backgroundCacheKey,
                             skipGradient = splashBackground.skipGradient,
                             brandWordmarkRes = splashBackground.brandWordmarkRes,
-                            onLockupFinished = { lockupDone = true },
                             modifier = Modifier.graphicsLayer { alpha = splashAlpha }
                         )
                     }
