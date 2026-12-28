@@ -54,6 +54,7 @@ fun StartupSplashScreen(
     backgroundCacheKey: String? = null,
     skipGradient: Boolean = false,
     brandWordmarkRes: Int? = null,
+    onLockupFinished: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val avatarColor = remember(profileColorHex) {
@@ -119,9 +120,10 @@ fun StartupSplashScreen(
         val animationRes = fusionSplashAnimation(NuvioTheme.currentTheme)
         val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(animationRes))
         if (composition != null) {
-            FusionLaunchLockup(composition = composition!!)
+            FusionLaunchLockup(composition = composition!!, onFinished = onLockupFinished)
         } else {
-            // Animation not ready (or failed to load): the plain wordmark, as before.
+            // Animation not ready (or failed to load): the plain wordmark, as before. Nothing to wait for.
+            LaunchedEffect(Unit) { onLockupFinished() }
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -170,14 +172,19 @@ private fun fusionSplashAnimation(theme: AppTheme): Int = when (theme) {
  * Measurements are in the Lottie's own 720-unit space (final NUVIO lettering: x 284-614, y 324-384).
  */
 @Composable
-private fun FusionLaunchLockup(composition: LottieComposition) {
+private fun FusionLaunchLockup(composition: LottieComposition, onFinished: () -> Unit) {
     val boxSize = 480.dp
     val unit = boxSize / 720f
     val progress by animateLottieCompositionAsState(composition, iterations = 1)
     val finished = progress >= 0.999f
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(finished) {
-        if (finished) reveal.animateTo(1f, tween(durationMillis = 800, easing = LinearEasing))
+        if (finished) {
+            reveal.animateTo(1f, tween(durationMillis = 800, easing = LinearEasing))
+            // Let the finished lockup be seen for a moment before the app is allowed to take over.
+            kotlinx.coroutines.delay(400)
+            onFinished()
+        }
     }
     val letters = "FUSION"
     Box(modifier = Modifier.fillMaxSize()) {
@@ -206,7 +213,7 @@ private fun FusionLaunchLockup(composition: LottieComposition) {
             }
         }
         Column(
-            modifier = Modifier.align(Alignment.Center).offset(y = unit * 80f + 28.dp),
+            modifier = Modifier.align(Alignment.Center).offset(y = unit * 170f + 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             androidx.tv.material3.Text(
