@@ -27,6 +27,9 @@
 - **Live TV:**
   - **Info Panel Background:** Standard, Darker or Solid, for easier reading over bright pictures.
   - **Channels whose HLS link fails** now play as TS instead.
+- **Faster game matching:** Sports remembers which channels it matched, so the list fills in much quicker the next time you open it.
+- **Where to watch:** if a game has no channel in your playlists, Fix Channel now shows which network it's on, and the channel picker suggests channels with that name.
+- **New splash screen:** a bigger Nuvio Fusion logo, the tagline and a thin loading bar.
 - **Smoother on slower boxes:** a lighter guide, less memory used for buffering, old listings let go, and leftover guide files cleaned up, so the app no longer slows down after days of being left on.
 
 ---
