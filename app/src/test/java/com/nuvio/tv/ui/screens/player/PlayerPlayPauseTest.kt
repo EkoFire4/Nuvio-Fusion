@@ -40,6 +40,8 @@ class PlayerPlayPauseTest {
         every { controller._exoPlayer } returns player
         every { controller._uiState } returns MutableStateFlow(PlayerUiState())
         every { controller.party } returns party
+        // Pausing schedules the pause overlay on the controller's scope; a mock has no real one.
+        every { controller.scope } returns kotlinx.coroutines.test.TestScope()
 
         controller.onEvent(PlayerEvent.OnPlayPause)
 

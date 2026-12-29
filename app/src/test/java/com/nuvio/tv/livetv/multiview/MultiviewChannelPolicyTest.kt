@@ -62,7 +62,9 @@ class MultiviewChannelPolicyTest {
         )
         val settings = LiveTvSettings()
         val guide = buildUi(listOf(visible, hidden), user, settings, "custom:pick", "", true)
-        assertEquals(listOf("hidden", "visible"), guide.channels.map { it.key })
+        // A hidden group stays hidden everywhere in this guide, even inside a custom group that lists
+        // its channels, so the picker simply has to match what the guide shows.
+        assertEquals(listOf("visible"), guide.channels.map { it.key })
         assertEquals(listOf(visible), allowedLiveTvChannels(listOf(visible, hidden), user, settings))
         assertEquals(guide.allVisibleChannels, allowedLiveTvChannels(listOf(visible, hidden), user, settings))
     }
