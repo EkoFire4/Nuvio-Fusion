@@ -412,6 +412,7 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        com.nuvio.tv.livetv.model.LiveTvLoadReport.mark("Screen created")
         // Live TV fork: start reading the saved channel list and guide as the app opens (before
         // any screen, even the profile picker), so Live TV is ready when you get to it.
         lifecycleScope.launch { runCatching { com.nuvio.tv.livetv.startup.LiveTvPreload.start(this@MainActivity) } }
@@ -445,6 +446,7 @@ open class MainActivity : ComponentActivity() {
         captureDeepLinkIntent(intent)
 
         setContent {
+            LaunchedEffect(Unit) { com.nuvio.tv.livetv.model.LiveTvLoadReport.mark("First frame drawn") }
             var hasSelectedProfileThisSession by rememberSaveable { mutableStateOf(false) }
             var startupSession by remember { mutableIntStateOf(0) }
             // Triggered immediately on profile click (before system confirms selection).
@@ -845,6 +847,7 @@ open class MainActivity : ComponentActivity() {
 
                     if (shouldShowProfileSelection) {
                         startupDestination = if (splashTriggered) StartupDestination.Loading else StartupDestination.ProfileSelection
+                        LaunchedEffect(Unit) { com.nuvio.tv.livetv.model.LiveTvLoadReport.mark("Profile picker shown") }
                         ProfileSelectionScreen(
                             onProfileClicked = {
                                 splashTriggered = true
@@ -1399,6 +1402,7 @@ open class MainActivity : ComponentActivity() {
                     LaunchedEffect(startupDestination, startupLoadingState) {
                         if (startupDestination == StartupDestination.Content) {
                             startupLoadingState.complete = true
+                            com.nuvio.tv.livetv.model.LiveTvLoadReport.mark("Home ready")
                         }
                     }
                     val showSplash = shouldShowStartupSplash(

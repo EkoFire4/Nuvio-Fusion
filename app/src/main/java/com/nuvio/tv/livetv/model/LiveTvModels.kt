@@ -601,6 +601,20 @@ object LiveTvLoadReport {
         val t = (System.currentTimeMillis() - startedAt) / 100 / 10.0
         lines.value = (lines.value + "+${t}s  $text").takeLast(80)
     }
+
+    private val marked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * A start-up milestone, as seconds since the app's process started (not since this report
+     * began), written once per name: "Start-up: Profile picker shown at 9.4s after launch". Read
+     * together they show which stage of a slow launch took the time.
+     */
+    fun mark(name: String) {
+        if (!marked.add(name)) return
+        val ms = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+        val s = String.format(java.util.Locale.US, "%.1f", ms.coerceAtLeast(0L) / 1000.0)
+        add("Start-up: $name at ${s}s after launch")
+    }
 }
 
 /** Guide Size, with the old "Slimmer Rows" switch standing in until a size is picked. */
