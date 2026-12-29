@@ -6,8 +6,11 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -462,6 +465,49 @@ class LiveTvPreferences @Inject constructor(
     suspend fun currentPlaylists(): List<PlaylistSource> = playlists.first()
     suspend fun currentEpgSources(): List<EpgSource> = epgSources.first()
     suspend fun currentSettings(): LiveTvSettings = settings.first()
+
+    /** Every saved Live TV and Sports setting, for a backup file (see [LiveTvBackupFormat]). */
+    internal suspend fun backupEntries(): Map<String, List<BackupEntry>> = mapOf(
+        "live_tv" to store.data.first().toBackupEntries(),
+        "live_tv_device" to deviceStore.data.first().toBackupEntries()
+    )
+
+    /**
+     * Puts a backup's settings back. What the backup holds replaces what is here; anything it
+     * doesn't mention stays. Returns how many settings were restored.
+     */
+    internal suspend fun restoreEntries(stores: Map<String, List<BackupEntry>>): Int {
+        var count = 0
+        stores["live_tv"]?.let { list -> store.edit { p -> list.forEach { putEntry(p, it) } }; count += list.size }
+        stores["live_tv_device"]?.let { list -> deviceStore.edit { p -> list.forEach { putEntry(p, it) } }; count += list.size }
+        return count
+    }
+
+    private fun Preferences.toBackupEntries(): List<BackupEntry> = asMap().mapNotNull { (k, v) ->
+        when (v) {
+            is String -> BackupEntry(k.name, "s", v)
+            is Boolean -> BackupEntry(k.name, "b", v)
+            is Int -> BackupEntry(k.name, "i", v)
+            is Long -> BackupEntry(k.name, "l", v)
+            is Float -> BackupEntry(k.name, "f", v.toDouble())
+            is Double -> BackupEntry(k.name, "d", v)
+            is Set<*> -> BackupEntry(k.name, "ss", v.filterIsInstance<String>().toSet())
+            else -> null
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun putEntry(p: MutablePreferences, e: BackupEntry) {
+        when (e.type) {
+            "s" -> p[stringPreferencesKey(e.key)] = e.value as String
+            "b" -> p[booleanPreferencesKey(e.key)] = e.value as Boolean
+            "i" -> p[intPreferencesKey(e.key)] = e.value as Int
+            "l" -> p[longPreferencesKey(e.key)] = e.value as Long
+            "f" -> p[floatPreferencesKey(e.key)] = e.value as Float
+            "d" -> p[doublePreferencesKey(e.key)] = e.value as Double
+            "ss" -> p[stringSetPreferencesKey(e.key)] = e.value as Set<String>
+        }
+    }
 
     // ---------- sources ----------
 

@@ -342,6 +342,33 @@ fun LiveTvSettingsContent(
                         s.autoGuides,
                         { viewModel.setAutoGuides(!s.autoGuides) }
                     )
+                    SubHeading("Backup")
+                    val backupContext = androidx.compose.ui.platform.LocalContext.current
+                    SettingsActionRow(
+                        title = "Back Up Now",
+                        subtitle = "Saves your playlists, guides, favourites, groups, Sports follows and settings to a file on this device and on any USB drive. Keep a copy on a USB drive: uninstalling the app can remove the one on the device.",
+                        leadingIcon = Icons.Default.Refresh,
+                        onClick = {
+                            viewModel.backUpNow(backupContext) { msg ->
+                                android.widget.Toast.makeText(backupContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    )
+                    SettingsActionRow(
+                        title = "Restore Latest Backup",
+                        subtitle = "Puts the newest backup found (here or on a plugged-in USB drive) back. It replaces the settings it holds.",
+                        onClick = {
+                            confirm(
+                                "Restore the latest backup?",
+                                "Your playlists, guides, favourites and settings are replaced with the saved ones.",
+                                "Restore"
+                            ) {
+                                viewModel.restoreLatestBackup(backupContext) { msg ->
+                                    android.widget.Toast.makeText(backupContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    )
                     SubHeading("Updates")
                     SettingsActionRow(
                         title = "Update Everything Now",

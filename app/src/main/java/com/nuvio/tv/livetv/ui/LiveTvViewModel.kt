@@ -666,6 +666,36 @@ class LiveTvViewModel @Inject constructor(
     }
     fun refresh() = repository.refreshAll(force = true)
 
+    /** Saves every Live TV and Sports setting to a backup file on this device and any USB drive. */
+    fun backUpNow(context: android.content.Context, onDone: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val message = runCatching {
+                val json = com.nuvio.tv.livetv.data.LiveTvBackupFormat.encode(
+                    prefs.backupEntries(), System.currentTimeMillis(), com.nuvio.tv.BuildConfig.VERSION_NAME
+                )
+                val where = com.nuvio.tv.livetv.data.LiveTvBackupFiles.write(context.applicationContext, json)
+                if (where.isEmpty()) "Couldn't save the backup: no place to write it" else "Backed up to " + where.joinToString(" and ")
+            }.getOrElse { "Couldn't save the backup" }
+            kotlinx.coroutines.withContext(Dispatchers.Main) { onDone(message) }
+        }
+    }
+
+    /** Puts the newest backup found (this device or a USB drive) back. */
+    fun restoreLatestBackup(context: android.content.Context, onDone: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val message = runCatching {
+                val newest = com.nuvio.tv.livetv.data.LiveTvBackupFiles.list(context.applicationContext).firstOrNull()
+                    ?: return@runCatching "No backup found. Plug in the USB drive that has it, then try again."
+                val stores = com.nuvio.tv.livetv.data.LiveTvBackupFormat.decode(
+                    com.nuvio.tv.livetv.data.LiveTvBackupFiles.read(newest).orEmpty()
+                ) ?: return@runCatching "That backup file can't be read"
+                val count = prefs.restoreEntries(stores)
+                "Restored $count settings from the backup on ${newest.where}"
+            }.getOrElse { "Couldn't restore the backup" }
+            kotlinx.coroutines.withContext(Dispatchers.Main) { onDone(message) }
+        }
+    }
+
     // ------------------------------------------------------------ per-channel EPG
 
     val epgSources: StateFlow<List<com.nuvio.tv.livetv.model.EpgSourceChannels>> = repository.epgSources
