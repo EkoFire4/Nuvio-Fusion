@@ -43,9 +43,11 @@ internal val DEFAULT_BROADCAST_RULES: Map<String, List<String>> = mapOf(
     "soccer/uefa.europa" to listOf("TNT Sports"),
     "soccer/uefa.europa.conf" to listOf("TNT Sports"),
     "soccer/esp.1" to listOf("Premier Sports", "LaLiga TV"),
-    "soccer/ita.1" to listOf("TNT Sports"),
+    // Serie A, UK: DAZN shows every match (most exclusively); TNT Sports shares a few.
+    "soccer/ita.1" to listOf("DAZN", "TNT Sports"),
     "soccer/ger.1" to listOf("Sky Sports"),
-    "soccer/fra.1" to listOf("TNT Sports"),
+    // Ligue 1, UK: no TV channel; the league's own Ligue 1+ service shows every match. TNT's deal ended.
+    "soccer/fra.1" to listOf("Ligue 1+", "beIN Sports"),
     // ---- US sports, as usually shown in the UK
     "football/nfl" to listOf("Sky Sports", "ITV", "NFL Network"),
     "basketball/nba" to listOf("Sky Sports"),

@@ -462,7 +462,7 @@ internal class SportsMatcher(private val db: EpgDatabase) {
         fun networkKey(name: String): String = norm(name.replace("+", " plus ")).trim()
 
         /** Sports channels worth offering by name alone when your guide has nothing for them. */
-        private val SPORTS_BRANDS = setOf("sky sports", "tnt sports", "premier sports", "laliga tv")
+        private val SPORTS_BRANDS = setOf("sky sports", "tnt sports", "premier sports", "laliga tv", "dazn")
 
         /** Listing titles that say nothing about what is on. */
         private val BLANK_LISTINGS = setOf("no information", "no info", "programming", "no data", "no epg", "to be announced")
@@ -500,6 +500,8 @@ internal class SportsMatcher(private val db: EpgDatabase) {
             "mlb network" to listOf("mlb network", "mlb net"),
             "tnt" to listOf("tnt"),
             "tnt sports" to listOf("tnt sports", "tnt sport"),
+            "dazn" to listOf("dazn"),
+            "ligue 1 plus" to listOf("ligue 1 plus", "ligue 1", "ligue1"),
             "tbs" to listOf("tbs"),
             "trutv" to listOf("trutv", "tru tv"),
             "usa net" to listOf("usa network", "usa net"),

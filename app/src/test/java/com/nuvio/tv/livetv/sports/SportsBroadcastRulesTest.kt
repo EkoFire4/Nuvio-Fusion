@@ -22,4 +22,12 @@ class SportsBroadcastRulesTest {
         assertEquals(DEFAULT_BROADCAST_RULES["mma/ufc"], merged["mma/ufc"])
     }
 
+    @Test
+    fun serieAAndLigue1PointAtTheirCurrentUkHolders() {
+        // DAZN shows every Serie A match in the UK; TNT Sports shares a few.
+        assertEquals(listOf("DAZN", "TNT Sports"), DEFAULT_BROADCAST_RULES["soccer/ita.1"])
+        // Ligue 1 has no UK TV channel (TNT's deal ended): the league's own Ligue 1+ service.
+        assertEquals(listOf("Ligue 1+", "beIN Sports"), DEFAULT_BROADCAST_RULES["soccer/fra.1"])
+        assertTrue("TNT Sports" !in DEFAULT_BROADCAST_RULES["soccer/fra.1"].orEmpty())
+    }
 }
