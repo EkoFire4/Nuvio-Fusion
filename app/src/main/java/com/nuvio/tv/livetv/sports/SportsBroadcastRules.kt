@@ -3,9 +3,9 @@ package com.nuvio.tv.livetv.sports
 import org.json.JSONObject
 
 /*
- * Which channels usually show a competition, for when the ESPN feed gives no broadcaster for a
- * game (common outside the US). A guess, not a guide listing, so it only ever fills a gap the
- * guide and channel-name matching left empty, and it's always a POSSIBLE, never a CONFIRMED.
+ * Which channels usually show a competition. Used alongside any broadcaster the ESPN feed names
+ * (often the American one). A guess, not a guide listing, so it ranks below guide and
+ * channel-name matches and is always a POSSIBLE, never a CONFIRMED.
  *
  * Built-in defaults cover the common UK cases. You can replace or add to them without a new
  * build: put a JSON file somewhere (your own GitHub works well) shaped like
@@ -43,9 +43,11 @@ internal val DEFAULT_BROADCAST_RULES: Map<String, List<String>> = mapOf(
     "soccer/uefa.europa" to listOf("TNT Sports"),
     "soccer/uefa.europa.conf" to listOf("TNT Sports"),
     "soccer/esp.1" to listOf("Premier Sports", "LaLiga TV"),
-    "soccer/ita.1" to listOf("TNT Sports"),
+    // Serie A, UK: DAZN shows every match (most exclusively); TNT Sports shares a few.
+    "soccer/ita.1" to listOf("DAZN", "TNT Sports"),
     "soccer/ger.1" to listOf("Sky Sports"),
-    "soccer/fra.1" to listOf("TNT Sports"),
+    // Ligue 1, UK: no TV channel; the league's own Ligue 1+ service shows every match. TNT's deal ended.
+    "soccer/fra.1" to listOf("Ligue 1+", "beIN Sports"),
     // ---- US sports, as usually shown in the UK
     "football/nfl" to listOf("Sky Sports", "ITV", "NFL Network"),
     "basketball/nba" to listOf("Sky Sports"),
