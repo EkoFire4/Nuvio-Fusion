@@ -415,7 +415,13 @@ fun OnDemandHomeScreen(
                     },
                     onFocusedRowKeyChanged = {},
                     scrollToTopTrigger = 0,
-                    onRequestLazyCatalogLoad = {}
+                    onRequestLazyCatalogLoad = {},
+                    // Nuvio's focus-time enrichment isn't used on this screen: nothing is enriching.
+                    enrichingItemId = remember { androidx.compose.runtime.mutableStateOf<String?>(null) },
+                    enrichedPreviews = remember {
+                        androidx.compose.runtime.mutableStateOf(emptyMap<String, com.nuvio.tv.domain.model.MetaPreview>())
+                    },
+                    failedEnrichmentIds = remember { androidx.compose.runtime.mutableStateOf(emptySet<String>()) }
                 )
             }
         }

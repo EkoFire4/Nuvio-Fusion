@@ -633,9 +633,6 @@ class PlayerRuntimeController(
     internal var mpvChaptersStreamUrl: String? = null
     internal var exoChapterLoadJob: Job? = null
     internal val mpvTrackRefreshGate = MpvTrackRefreshGate()
-    /** The stream whose chapters [PlayerUiState.chapters] holds. */
-    internal var mpvChaptersStreamUrl: String? = null
-    internal var exoChapterLoadJob: Job? = null
     internal var pendingMpvHardRestartOnNextAttach: Boolean = false
     internal var mpvEventRelay: MpvEventRelay? = null
     internal var mpvEventRelayEpoch: Long = 0
