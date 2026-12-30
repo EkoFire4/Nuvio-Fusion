@@ -53,6 +53,7 @@ internal object ChannelNameCleaner {
     private val TYPOS = mapOf("leauge" to "league", "legue" to "league", "leage" to "league", "premiere" to "premier", "chmpions" to "champions")
 
     private val MARKS = Regex("\\p{M}+")
+    private val NON_ALNUM = Regex("[^a-z0-9]+")
     private val BRACKETED = Regex("""\[[^\]]*]|\([^)]*\)""")
     private val LEADING_SYMBOLS = Regex("""^[^a-z0-9]+""")
     private val FIRST_WORD = Regex("""^([a-z]{4,}|[a-z0-9]{2,3})(?![a-z0-9])(.*)$""")
@@ -92,7 +93,7 @@ internal object ChannelNameCleaner {
             s = s.replace(TAG_PREFIX, "")
         }
         s = s.replace(BRACKETED, " ").replace(NOISE, " ").replace("+", " plus ").replace("&", " and ")
-        var words = s.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        var words = s.split(NON_ALNUM).filter { it.isNotEmpty() }
         // Providers' own typos for common words ("PREMIER LEAUGE").
         words = words.map { TYPOS[it] ?: it }
         // A channel called just "LFC" is "LFC TV" in the guides (the provider drops the "TV").

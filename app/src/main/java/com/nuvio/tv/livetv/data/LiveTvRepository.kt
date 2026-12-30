@@ -1608,23 +1608,54 @@ class LiveTvRepository @Inject constructor(
     private var autoCountriesFor: Pair<Int, Int>? = null
     private var autoCountries: List<String> = emptyList()
 
-    /** The countries named by the channels shown in some profile (worked out once per list). */
+    /** The last answer of [autoGuideCountries], kept so a start doesn't have to work it out again. */
+    private val autoCountriesFile get() = File(baseDir, "auto_countries.txt")
+
+    /**
+     * The countries named by the channels shown in some profile (worked out once per list).
+     *
+     * Reading 25,000+ channel names takes over twenty seconds on a Fire TV Stick and Home waits
+     * for it, so the answer is also saved next to the channel list. It is used again while the
+     * channel list, the hidden channels and the saved copy are all the same as when it was made;
+     * anything else works it out afresh.
+     */
     private suspend fun autoGuideCountries(): List<String> {
         val channels = _channels.value
         if (channels.isEmpty()) return emptyList()
         val hidden = prefs.currentHiddenEverywhere()
         val key = System.identityHashCode(channels) to hidden.hashCode()
         if (key != autoCountriesFor) {
-            val counts = HashMap<String, Int>()
-            val groups = HashMap<String, String?>()
-            channels.forEach { c ->
-                if (hidden.hides(c.key, c.groupId)) return@forEach
-                val country = ChannelNameCleaner.clean(c.name).country
-                    ?: groups.getOrPut(c.group) { ChannelNameCleaner.clean(c.group).country }
-                if (country != null) counts[country] = (counts[country] ?: 0) + 1
+            val savedKey = listOf(
+                "v1", channels.size, hidden.hashCode(),
+                channels.first().key.hashCode(), channels[channels.size / 2].key.hashCode(), channels.last().key.hashCode(),
+                savedChannelsFile.length(), savedChannelsFile.lastModified()
+            ).joinToString("|")
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { autoCountriesFile.readLines() }.getOrNull()
             }
-            autoCountries = AutoGuides.countries(counts)
+            if (saved != null && saved.size >= 2 && saved[0] == savedKey) {
+                autoCountries = saved[1].split(',').filter { it.isNotBlank() }
+                autoCountriesFor = key
+                LIVE_REPORT.add("Automatic guide countries: saved answer used")
+                return autoCountries
+            }
+            val t0 = System.currentTimeMillis()
+            autoCountries = withContext(Dispatchers.Default) {
+                val counts = HashMap<String, Int>()
+                val groups = HashMap<String, String?>()
+                channels.forEach { c ->
+                    if (hidden.hides(c.key, c.groupId)) return@forEach
+                    val country = ChannelNameCleaner.clean(c.name).country
+                        ?: groups.getOrPut(c.group) { ChannelNameCleaner.clean(c.group).country }
+                    if (country != null) counts[country] = (counts[country] ?: 0) + 1
+                }
+                AutoGuides.countries(counts)
+            }
             autoCountriesFor = key
+            LIVE_REPORT.add("Automatic guide countries worked out from ${channels.size} channels in ${System.currentTimeMillis() - t0} ms")
+            withContext(Dispatchers.IO) {
+                runCatching { autoCountriesFile.writeText(savedKey + "\n" + autoCountries.joinToString(",")) }
+            }
         }
         return autoCountries
     }
