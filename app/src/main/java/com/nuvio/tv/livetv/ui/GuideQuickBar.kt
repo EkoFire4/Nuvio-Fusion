@@ -44,6 +44,7 @@ import com.nuvio.tv.livetv.sports.GameState
 import com.nuvio.tv.livetv.sports.SportsCatalog
 import com.nuvio.tv.livetv.sports.SportsEvent
 import com.nuvio.tv.livetv.sports.SportsFollows
+import com.nuvio.tv.livetv.sports.SportsMatcher
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 /** A quick filter above the guide: opens a channel group (null id = every channel). */
@@ -91,23 +92,37 @@ internal fun nowOnCards(
     follows: SportsFollows,
     hideScores: Boolean,
     use24Hour: Boolean,
-    max: Int = 4
+    max: Int = 4,
+    language: String = ""
 ): List<NowCard> {
     val soon = now + 60 * 60_000L
     return events.asSequence()
         .filter { it.source == EventSource.ESPN && it.sides.size == 2 }
         .filter { (it.state == GameState.LIVE) || (it.state == GameState.PRE && it.startMs in now..soon) }
         .mapNotNull { ev ->
-            val m = matches[ev.id].orEmpty().firstOrNull { c ->
+            val list = matches[ev.id].orEmpty()
+            fun carries(c: ChannelMatch): Boolean {
                 val p = c.program
-                c.sure && p != null && now < p.stopMs &&
+                return p != null && now < p.stopMs &&
                     (if (ev.state == GameState.LIVE) now >= p.startMs
                     else kotlin.math.abs(p.startMs - ev.startMs) < 15 * 60_000L ||
                         // A long show that started earlier (pre-match build-up) and runs through the
                         // kickoff and beyond carries the game too: without this the English channel
                         // lost to a foreign one whose listing happened to start exactly at kickoff.
                         (p.startMs <= ev.startMs && p.stopMs > ev.startMs + 60 * 60_000L))
-            } ?: return@mapNotNull null
+            }
+            fun mineLang(c: ChannelMatch) = language.isBlank() || SportsMatcher.languageRank(c.channel, language) == 2
+            // A sure match in your language first. Failing that, a probable one in your language
+            // (a league-rule channel such as Sky Sports with no guide listing for the game), before
+            // any foreign channel that merely has a listing.
+            val m = list.firstOrNull { c -> c.sure && mineLang(c) && carries(c) }
+                ?: list.firstOrNull { c ->
+                    language.isNotBlank() && !c.sure && c.score >= 55 && mineLang(c) &&
+                        SportsMatcher.languageRank(c.channel, language) == 2 &&
+                        (c.program == null || carries(c))
+                }
+                ?: list.firstOrNull { c -> c.sure && carries(c) }
+                ?: return@mapNotNull null
             val sport = SportsCatalog.league(ev.leagueId)?.sport
             val sides = if (sport != null) ev.ordered(sport) else ev.sides
             if (sides.size < 2) return@mapNotNull null

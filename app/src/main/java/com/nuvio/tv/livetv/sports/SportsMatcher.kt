@@ -589,7 +589,14 @@ internal class SportsMatcher(private val db: EpgDatabase) {
             "pt" to listOf("pt", "por", "portuguese", "br", "brasil", "brazil"),
             "tr" to listOf("tr", "turkish", "turkiye", "turkey"),
             "ar" to listOf("ar", "arabic", "mena", "bein ar", "ksa", "uae"),
-            "pl" to listOf("pl", "polish", "polska")
+            "pl" to listOf("pl", "polish", "polska"),
+            // Nordic and Greek feeds: without these they counted as "language unknown" and a 4K tag
+            // let a Danish channel beat the English one.
+            "da" to listOf("dk", "dan", "danish", "dansk", "danmark"),
+            "sv" to listOf("se", "swe", "swedish", "svenska", "sverige"),
+            "no" to listOf("nor", "norway", "norwegian", "norsk"),
+            "fi" to listOf("fi", "fin", "finnish", "suomi"),
+            "el" to listOf("gr", "gre", "greek", "hellas")
         )
 
         /** The language a channel is probably in, from its name and group; null when nothing says. */

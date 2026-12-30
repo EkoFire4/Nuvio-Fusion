@@ -977,8 +977,8 @@ fun LiveTvGuideScreen(
                 val sportsFl by viewModel.sportsFollows.collectAsStateWithLifecycle()
                 val sportsSt by viewModel.sportsSettings.collectAsStateWithLifecycle()
                 val chips = remember(ui.groups) { guideChips(ui.groups) }
-                val allCards = remember(now / 30_000L, sportsEv, sportsMt, sportsFl, sportsSt.hideScores) {
-                    nowOnCards(now, sportsEv, sportsMt, sportsFl, sportsSt.hideScores, settings.use24HourClock)
+                val allCards = remember(now / 30_000L, sportsEv, sportsMt, sportsFl, sportsSt.hideScores, sportsSt.language) {
+                    nowOnCards(now, sportsEv, sportsMt, sportsFl, sportsSt.hideScores, settings.use24HourClock, language = sportsSt.language)
                 }
                 val cards = allCards
                 val liveShown = cards.any { it.live }

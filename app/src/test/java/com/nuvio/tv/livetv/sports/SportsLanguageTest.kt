@@ -18,6 +18,8 @@ class SportsLanguageTest {
         assertEquals("en", SportsMatcher.channelLanguage(ch("UK: Sky Sports Premier League")))
         assertEquals("de", SportsMatcher.channelLanguage(ch("Sky Sport Bundesliga", "DE | Sport")))
         assertNull(SportsMatcher.channelLanguage(ch("Eurosport 1")))
+        assertEquals("da", SportsMatcher.channelLanguage(ch("TV3+ 4K", "DK | Sport")))
+        assertEquals(0, SportsMatcher.languageRank(ch("TV3+ 4K", "DK | Sport"), "en"))
     }
 
     @Test
